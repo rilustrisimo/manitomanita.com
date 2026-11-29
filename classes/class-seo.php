@@ -52,6 +52,15 @@ class SEO {
             '24 Exchange Gift Ideas Under ₱1,000 (2026): Monito Monita & Kris Kringle',
             'Exchange gift ideas worth ₱1,000 or less for office Kris Kringle and family Monito Monita: gadgets, home, self-care and more, with links to shop on Lazada and Shopee.',
         ),
+        // 2026-11-29: registry guides also carry the other words people search ("christening", "baby registry").
+        'baptism-gift-registry' => array(
+            'Baptism & Christening Gift Registry: Free Binyag Gift List | Manito Manita',
+            'Make a free baptism or christening (binyag) gift registry for your baby. Share one link with ninongs and ninangs, add Shopee and Lazada links, and avoid duplicate gifts.',
+        ),
+        'baby-shower-registry' => array(
+            'Free Baby Registry & Baby Shower Registry Philippines | Manito Manita',
+            'Make a free baby registry for your baby shower or gender reveal. Add diapers, bottles and essentials with Shopee and Lazada links, set quantities, and share one link. No duplicates.',
+        ),
     );
     const HOME_DESC  = 'Free Monito Monita, Kris Kringle or online bunutan for your Christmas party. Draw names in 2 minutes, with wishlists and gift ideas. No sign-up.';
 
@@ -230,6 +239,7 @@ class SEO {
         echo "- [Free vs PRO]({$home}#pro)\n";
         echo "- [FAQ]({$home}#faq)\n";
         echo "- [My Wishlist (personal, any occasion)]({$home}my-wishlist/)\n";
+        echo "- [Free online gift registry for any store and occasion: wedding, binyag, debut, baby shower, birthday]({$home}gift-registry-philippines/)\n";
         echo "- [Advertise with us (for businesses)]({$home}advertise/)\n";
         echo "- Help: the \"Ask Manito\" chat on every page answers questions about the site\n\n";
         echo "## Social\n\n";

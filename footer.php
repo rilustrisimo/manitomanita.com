@@ -75,8 +75,11 @@ if ( qed_get_option( 'is_testimonial_enabled', 'option' ) && qed_is_display_test
 			<div>
 				<h3>Gift registries</h3>
 				<ul>
+					<?php // The biggest occasions, then the hub with all of them (the full list is too long for a footer column).
+					$mmRegHub = class_exists( 'RegistryGuides' ) ? RegistryGuides::hubUrl() : '';
+					if ( $mmRegHub ) $mmRegGuides = array_intersect_key( $mmRegGuides, array_flip( RegistryGuides::FOOTER ) ); ?>
 					<?php foreach ( $mmRegGuides as $mmOcc => $mmUrl ) : ?><li><a href="<?php echo esc_url( $mmUrl ); ?>"><?php echo esc_html( preg_replace( '~\s*(/|\().*$~', '', html_entity_decode( Registries::get( $mmOcc )['label'], ENT_QUOTES, 'UTF-8' ) ) ); ?></a></li><?php endforeach; ?>
-					<li><a href="<?php echo esc_url( home_url( '/my-wishlist/' ) ); ?>">All occasions</a></li>
+					<li><a href="<?php echo esc_url( $mmRegHub ?: home_url( '/my-wishlist/' ) ); ?>"><?php echo $mmRegHub ? 'All gift registries' : 'All occasions'; ?></a></li>
 				</ul>
 			</div>
 			<?php endif; ?>

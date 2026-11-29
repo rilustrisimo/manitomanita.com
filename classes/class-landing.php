@@ -59,7 +59,7 @@ class Landing {
                 ),
                 'related' => array( 'monito-monita-generator', 'kris-kringle-generator-philippines', 'exchange-gift-ideas-500-pesos' ),
             ),
-        ) + self::registryPages() + ( class_exists( 'GiftGuides' ) ? GiftGuides::pages() : array() );
+        ) + self::registryPages() + ( class_exists( 'RegistryGuides' ) ? RegistryGuides::pages() : array() ) + ( class_exists( 'GiftGuides' ) ? GiftGuides::pages() : array() );
     }
 
     /** Slug of each occasion's registry guide (Registries::guideUrl links to them). */
@@ -73,7 +73,7 @@ class Landing {
             'housewarming'   => 'housewarming-gift-list',
             'graduation'     => 'graduation-gift-ideas',
             'despedida'      => 'despedida-gift-ideas',
-        );
+        ) + ( class_exists( 'RegistryGuides' ) ? RegistryGuides::slugs() : array() );
     }
 
     /**

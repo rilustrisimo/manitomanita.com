@@ -26,6 +26,9 @@ $isReg = $p['type'] === 'registry';
 $occ = $isReg ? Registries::get( $p['occasion'] ) : null;
 $ctaUrl = $isReg ? Registries::createUrl( $p['occasion'] ) : '#create-group';
 $ctaTxt = $isReg ? 'Create your ' . strtolower( wp_strip_all_tags( html_entity_decode( $occ['noun'] ) ) ) : 'Create a free group';
+// The registries hub (/gift-registry-philippines/): every occasion instead of one occasion's gift ideas.
+$isHub = $isReg && class_exists( 'RegistryGuides' ) && RegistryGuides::isHub( $p['slug'] );
+if ( $isHub ) $ctaTxt = 'Create your free registry';
 $ctaAttr = function ( $where ) use ( $isReg, $slot, $p ) {
 	return $isReg
 		? 'data-mm-track="wishlist_cta" data-mm-slot="' . esc_attr( 'registry-guide-' . $p['occasion'] . ( $where ? ':' . $where : '' ) ) . '"'
@@ -76,7 +79,7 @@ endif;
 				<div class="mmh-hero__actions">
 					<a href="<?php echo esc_attr( $ctaUrl ); ?>" class="mmh-btn mmh-btn--primary" <?php echo $ctaAttr( '' ); ?>><?php echo esc_html( $ctaTxt ); ?></a>
 					<?php if ( $p['type'] === 'guide' || $p['type'] === 'list' || $isReg ) : ?>
-						<a href="#ideas" class="mmh-btn mmh-btn--ghost"><?php echo $p['type'] === 'list' ? 'See the themes' : 'See the gift ideas'; ?></a>
+						<a href="#ideas" class="mmh-btn mmh-btn--ghost"><?php echo $isHub ? 'See all occasions' : ( $p['type'] === 'list' ? 'See the themes' : 'See the gift ideas' ); ?></a>
 					<?php else : ?>
 						<a href="#how-it-works" class="mmh-btn mmh-btn--ghost">How it works</a>
 					<?php endif; ?>
@@ -112,15 +115,15 @@ endif;
 				<ol class="mml-reg__steps" data-reveal>
 					<li><span>1</span><div><strong>Create your list</strong>Add the date and the gifts you&rsquo;d love, with shop links and how many you need.</div></li>
 					<li><span>2</span><div><strong>Share one link</strong>On your invitation as a QR, or in Messenger and Viber group chats. Guests don&rsquo;t sign up.</div></li>
-					<li><span>3</span><div><strong>No double gifts</strong>Guests tap &ldquo;I&rsquo;ll get this&rdquo;. <?php echo $occ['seeres'] ? 'You see who reserved what, so thank-yous are easy.' : 'It stays a surprise until the day.'; ?></div></li>
+					<li><span>3</span><div><strong>No double gifts</strong>Guests tap &ldquo;I&rsquo;ll get this&rdquo;. <?php echo $isHub ? 'See who reserved what, or keep it a surprise.' : ( $occ['seeres'] ? 'You see who reserved what, so thank-yous are easy.' : 'It stays a surprise until the day.' ); ?></div></li>
 				</ol>
 				<a href="<?php echo esc_attr( $ctaUrl ); ?>" class="mmh-btn mmh-btn--primary" data-reveal <?php echo $ctaAttr( 'steps' ); ?>><?php echo esc_html( $ctaTxt ); ?></a>
 			</div>
-			<?php $mock = Registries::ideas( $p['occasion'] ); $mockName = trim( str_replace( 'e.g.', '', Registries::forHint( $p['occasion'] ) ) ); ?>
-			<div class="mml-regmock" style="--wl-occ:<?php echo esc_attr( $occ['accent'] ); ?>;" data-reveal aria-hidden="true">
+			<?php $mockKey = $isHub ? 'wedding' : $p['occasion']; $mockOcc = Registries::get( $mockKey ); $mock = Registries::ideas( $mockKey ); $mockName = trim( str_replace( 'e.g.', '', Registries::forHint( $mockKey ) ) ); ?>
+			<div class="mml-regmock" style="--wl-occ:<?php echo esc_attr( $mockOcc['accent'] ); ?>;" data-reveal aria-hidden="true">
 				<div class="mml-regmock__head">
-					<span class="mml-regmock__icon"><i class="<?php echo esc_attr( $occ['icon'] ); ?>"></i></span>
-					<div><strong><?php echo esc_html( $mockName ); ?>&rsquo;s <?php echo $occ['noun']; ?></strong><small>In 24 days</small></div>
+					<span class="mml-regmock__icon"><i class="<?php echo esc_attr( $mockOcc['icon'] ); ?>"></i></span>
+					<div><strong><?php echo esc_html( $mockName ); ?>&rsquo;s <?php echo $mockOcc['noun']; ?></strong><small>In 24 days</small></div>
 				</div>
 				<ul>
 					<li><span><?php echo esc_html( $mock[0]['label'] ); ?><em>2 of 6 reserved</em></span><b class="is-part">I&rsquo;ll get one</b></li>
@@ -163,6 +166,26 @@ endif;
 				<i class="fas fa-gift"></i>
 				<div><strong>Organizing the exchange?</strong> Create a free group: everyone adds a wishlist, so nobody has to guess. Gift ideas are picked within your budget automatically.</div>
 			<a href="#create-group" class="mmh-btn mmh-btn--primary" data-mm-track="create_group_click" data-mm-slot="<?php echo esc_attr( $slot ); ?>:tip">Create a free group</a>
+			</div>
+		</div>
+	</section>
+	<?php elseif ( $isHub ) : ?>
+	<section class="mmh-section mmh-section--soft" id="ideas">
+		<div class="mmh-wrap">
+			<h2 class="mmh-h2" data-reveal>Gift registries for every occasion</h2>
+			<p class="mmh-sub" data-reveal>Pick yours for gift ideas by budget and tips, or start a list right away.</p>
+			<div class="mml-occgrid">
+				<?php $i = 0; foreach ( Registries::guides() as $gk => $gu ) : $go = Registries::get( $gk ); ?>
+				<a class="mml-occgrid__card" href="<?php echo esc_url( $gu ); ?>" style="--wl-occ:<?php echo esc_attr( $go['accent'] ); ?>;--d:<?php echo esc_attr( ( $i++ % 4 ) * 0.06 ); ?>s" data-reveal>
+					<span class="mml-occgrid__icon"><i class="<?php echo esc_attr( $go['icon'] ); ?>"></i></span>
+					<span><?php echo $go['noun']; ?><small><?php echo $go['label']; ?></small></span>
+				</a>
+				<?php endforeach; ?>
+			</div>
+			<div class="mml-tip" data-reveal>
+				<i class="fas fa-gift"></i>
+				<div><strong>Something else?</strong> Retirement, a promotion or just because: pick &ldquo;Any occasion&rdquo; and share your list the same way.</div>
+				<a href="<?php echo esc_attr( $ctaUrl ); ?>" class="mmh-btn mmh-btn--primary" <?php echo $ctaAttr( 'tip' ); ?>><?php echo esc_html( $ctaTxt ); ?></a>
 			</div>
 		</div>
 	</section>
@@ -275,6 +298,11 @@ endif;
 			// Gift guides and theme lists always link to the Monito Monita gift ideas hub (pages made before it existed too).
 			if ( class_exists( 'GiftGuides' ) && in_array( $p['type'], array( 'guide', 'list' ), true ) && $p['slug'] !== GiftGuides::HUB ) {
 				$hub = get_page_by_path( GiftGuides::HUB );
+				if ( $hub && $hub->post_status === 'publish' && ! in_array( (int) $hub->ID, $p['related'], true ) ) $p['related'] = array_merge( array( (int) $hub->ID ), array_slice( $p['related'], 0, 2 ) );
+			}
+			// Registry guides always link to the gift registry hub.
+			if ( $isReg && ! $isHub && class_exists( 'RegistryGuides' ) ) {
+				$hub = get_page_by_path( RegistryGuides::HUB );
 				if ( $hub && $hub->post_status === 'publish' && ! in_array( (int) $hub->ID, $p['related'], true ) ) $p['related'] = array_merge( array( (int) $hub->ID ), array_slice( $p['related'], 0, 2 ) );
 			}
 			?>
