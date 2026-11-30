@@ -183,10 +183,29 @@ class Affiliate {
         if ( empty( $_GET['mm_go'] ) || empty( $_GET['u'] ) ) return;
 
         $url = trim( wp_unslash( (string) $_GET['u'] ) );
-        $merchant = preg_match( '~^https?://~i', $url ) ? self::merchantFor( $url ) : false;
+        $isUrl = (bool) preg_match( '~^https?://~i', $url );
 
         nocache_headers();
         header( 'X-Robots-Tag: noindex, nofollow', true );
+
+        // App share links (TikTok, Shopee, Lazada) carry the sharer's account: open only the clean product page
+        // so the app can't tell the wishlist owner who clicked (ShareLinks).
+        $isBot = (bool) preg_match( '~bot|crawl|spider|slurp|preview|facebookexternalhit|mediapartners|curl|wget|python|scan~i', (string) ( $_SERVER['HTTP_USER_AGENT'] ?? '' ) );
+        $share = $isUrl && class_exists( 'ShareLinks' ) && ShareLinks::handles( $url );
+        if ( $share ) {
+            $short = ShareLinks::isShort( $url );
+            $store = ShareLinks::store( $url );
+            $clean = ShareLinks::clean( $url );
+            if ( $clean !== '' ) $url = $clean;
+            if ( $short && ! $isBot && class_exists( 'Insights' ) ) Insights::log( 'share_click', absint( $_GET['g'] ?? 0 ), 0, 0, $store . '|' . ( $clean !== '' ? 'cleaned' : 'unresolved' ) );
+        }
+
+        $merchant = $isUrl ? self::merchantFor( $url ) : false;
+
+        if ( ! $merchant && $share ) { // TikTok: no affiliate program, just the clean page
+            wp_redirect( $url, 302 );
+            exit;
+        }
 
         if ( ! $merchant ) { // only store links are redirected
             wp_safe_redirect( home_url( '/' ) );
@@ -216,7 +235,7 @@ class Affiliate {
         $untracked = $target === $url; // the store page itself: no commission for this click
 
         // Insights: one small row per real click (crawlers and link previews are skipped).
-        if ( class_exists( 'Insights' ) && ! preg_match( '~bot|crawl|spider|slurp|preview|facebookexternalhit|mediapartners|curl|wget|python|scan~i', (string) ( $_SERVER['HTTP_USER_AGENT'] ?? '' ) ) ) {
+        if ( class_exists( 'Insights' ) && ! $isBot ) {
             Insights::log( 'affiliate_click', $groupId, 0, 0, $merchant['name'] . '|' . $placement . ( $untracked ? '|untracked:' . ( $why ?: 'other' ) . ( self::isSearchUrl( $url ) ? ':search' : ':product' ) : '' ) );
         }
 
@@ -269,7 +288,8 @@ class Affiliate {
     public static function anchor( $url, $text, $placement = '', $groupId = '', $class = '', $attrs = array() ) {
         $isAff = self::merchantFor( $url ) !== false;
         if ( $isAff && ! isset( $attrs['data-mm-copy'] ) && ( $words = self::copyWords( $url ) ) !== '' ) $attrs['data-mm-copy'] = $words;
-        $href  = $isAff ? self::link( $url, $placement, $groupId ) : self::normalize( $url );
+        $share = ! $isAff && class_exists( 'ShareLinks' ) && ShareLinks::handles( $url ); // TikTok: through go() for a clean link
+        $href  = $isAff ? self::link( $url, $placement, $groupId ) : ( $share ? self::goUrl( $url, $placement, $groupId ) : self::normalize( $url ) );
         $cls   = trim( ( $isAff ? 'mm-aff ' : '' ) . $class );
         $rel   = $isAff ? 'nofollow sponsored noopener' : 'nofollow noopener';
         $extra = '';
@@ -288,7 +308,8 @@ class Affiliate {
         $pattern = "~(?:(https?)://([^\s<]+)|(www\.[^\s<]+?\.[^\s<]+))(?<![\.,:])~i";
 
         return preg_replace_callback( $pattern, function ( $m ) use ( $placement, $groupId, $class, $attrs ) {
-            return self::anchor( $m[0], $m[0], $placement, $groupId, $class, $attrs );
+            $label = class_exists( 'ShareLinks' ) ? ShareLinks::label( $m[0] ) : ''; // raw share links aren't shown (they could be copied into the app)
+            return self::anchor( $m[0], $label !== '' ? $label : $m[0], $placement, $groupId, $class, $attrs );
         }, (string) $text );
     }
 
@@ -304,7 +325,8 @@ class Affiliate {
         $html    = '';
 
         foreach ( $parts as $i => $part ) {
-            $html .= ( $i % 2 === 1 ) ? self::anchor( $part, esc_html( $part ), $placement, $groupId ) : esc_html( $part );
+            $label = ( $i % 2 === 1 && class_exists( 'ShareLinks' ) ) ? ShareLinks::label( $part ) : '';
+            $html .= ( $i % 2 === 1 ) ? self::anchor( $part, esc_html( $label !== '' ? $label : $part ), $placement, $groupId ) : esc_html( $part );
         }
 
         return nl2br( $html );
@@ -481,7 +503,7 @@ class Affiliate {
         if ( strlen( trim( (string) $url ) ) === 0 ) return '';
 
         $merchant = self::merchantFor( $url );
-        $text     = $merchant ? 'View on ' . self::merchantName( $merchant ) : 'Link ' . ( $index + 1 );
+        $text     = $merchant ? 'View on ' . self::merchantName( $merchant ) : ( ( class_exists( 'ShareLinks' ) && ShareLinks::store( $url ) === 'tiktok' ) ? 'View on TikTok' : 'Link ' . ( $index + 1 ) );
 
         return self::anchor( $url, $text, $placement, $groupId, $class, $attrs );
     }
