@@ -85,7 +85,15 @@ class ShareLinks {
         $path = (string) ( $p['path'] ?? '/' );
 
         switch ( self::store( $url ) ) {
-            case 'tiktok': // share params (chain_key, crm_type=share, checksum, u_code, sec_uid...) are all in the query
+            case 'tiktok': // the sharer (unique_id, user_id, sec_user_id, u_code, device_id, chain_key...) is all in the query
+                // Products: the app opens the item page only with these generic share fields (no account in them);
+                // with the bare path it shows a search instead (phone-tested 2026-11-30).
+                if ( preg_match( '~^/view/product/(\d+)~', $path, $m ) ) {
+                    return 'https://www.tiktok.com/view/product/' . $m[1] . '?' . http_build_query( array(
+                        '_svg' => 1, 'share_region' => 'PH', 'social_share_type' => 15, 'utm_source' => 'copy', 'utm_medium' => 'ios',
+                        'utm_campaign' => 'client_share', 'tt_from' => 'copy', 'panel_source_v2' => 'share_panel', 'share_app_id' => 1180,
+                    ) );
+                }
                 return 'https://' . $host . $path;
 
             case 'shopee': // /product/{shop}/{item}, /{slug}-i.{shop}.{item} or /{anything}/{shop}/{item}
