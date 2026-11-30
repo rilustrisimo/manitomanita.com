@@ -35,6 +35,50 @@ class RegistryGuides {
         );
     }
 
+    public static function init() {
+        add_filter( 'wp_nav_menu_objects', array( __CLASS__, 'headerCta' ) );
+        add_filter( 'nav_menu_link_attributes', array( __CLASS__, 'headerCtaAttrs' ), 10, 2 );
+    }
+
+    /**
+     * Occasion of the registry page being viewed ('any' on My Wishlist and the hub), or null on other pages.
+     */
+    public static function currentOccasion() {
+        if ( ! class_exists( 'Registries' ) || ! is_page() ) return null;
+        if ( is_page_template( 'template-my-wishlist.php' ) ) return 'any';
+        if ( ! is_page_template( 'template-landing.php' ) || ! function_exists( 'get_field' ) ) return null;
+
+        $id = get_queried_object_id();
+        if ( get_field( 'mm_type', $id ) !== 'registry' ) return null;
+
+        return Registries::valid( (string) get_field( 'mm_occasion', $id ) );
+    }
+
+    /** Registry pages: the header "Create Group" button creates a registry instead (occasion picked). */
+    public static function headerCta( $items ) {
+        $occ = self::currentOccasion();
+        if ( $occ === null ) return $items;
+
+        foreach ( $items as $item ) {
+            if ( isset( $item->url ) && strpos( (string) $item->url, '#create-group' ) !== false ) {
+                $item->title = 'Create Registry';
+                $item->url = Registries::createUrl( $occ );
+                $item->mm_registry = $occ;
+            }
+        }
+
+        return $items;
+    }
+
+    public static function headerCtaAttrs( $atts, $item ) {
+        if ( ! empty( $item->mm_registry ) ) {
+            $atts['data-mm-track'] = 'wishlist_cta';
+            $atts['data-mm-slot'] = 'registry-guide-' . $item->mm_registry . ':header';
+        }
+
+        return $atts;
+    }
+
     public static function isHub( $slug ) {
         return (string) $slug === self::HUB;
     }
@@ -258,3 +302,5 @@ class RegistryGuides {
         return $p;
     }
 }
+
+RegistryGuides::init();
