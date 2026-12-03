@@ -63,6 +63,7 @@ class Groups extends Theme {
             add_action('init', array($this, 'scheduleExchangeReminders'));
             add_action('mm_exchange_reminders', array($this, 'sendExchangeReminders'));
             add_action('mm_exchange_reminders', array($this, 'sendShuffleReminders'));
+            add_action('mm_exchange_reminders_more', array($this, 'sendExchangeReminders')); // the next batch, 2 minutes later
             add_action('init', array($this, 'scheduleAutoDraws'));
             add_action('mm_auto_draw', array($this, 'runAutoDraws'));
             add_action('template_redirect', array($this, 'fixMangledGroupLink'), 0);
@@ -1450,6 +1451,7 @@ class Groups extends Theme {
 
     /* ------------------------------------------- Reminders, auto-draw, gifts (PRO) */
 
+    const REMINDER_BATCH = 100; // exchange reminder emails per run (the rest 2 minutes later)
     const AUTODRAW_META = '_mm_autodraw_at';   // unix time the names are drawn automatically
     const NUDGE_META    = '_mm_nudge_';        // + type: unix time of the last reminder of that type
 
@@ -1777,15 +1779,20 @@ class Groups extends Theme {
      * Daily cron: emails members of matched groups whose gift exchange is 3 days away.
      * Uses the "group-reminder" email template (a built-in one when none exists). Each group is reminded once.
      */
-    public function sendExchangeReminders(){
-        // gift_exchange_date returns m/d/Y; compare in the site's timezone.
-        $target = wp_date('m/d/Y', strtotime('+3 days'));
+    public function sendExchangeReminders($targetYmd = ''){
+        // 2026-12-03: this loaded every matched group never reminded (all seasons, no limit) and sent every email
+        // in one request: CPU at 100% for ~40 min each night. Now the database returns only the target date's
+        // groups (stored as Ymd), and emails go out in batches of REMINDER_BATCH, 2 minutes apart.
+        $ymd = preg_match('/^\d{8}$/', (string) $targetYmd) ? (string) $targetYmd : wp_date('Ymd', strtotime('+3 days')); // a later batch keeps the first run's date
+        $target = substr($ymd, 4, 2).'/'.substr($ymd, 6, 2).'/'.substr($ymd, 0, 4); // gift_exchange_date returns m/d/Y
+        $sent = 0;
 
         $groups = get_posts(array(
             'post_type'      => 'groups',
-            'posts_per_page' => -1,
+            'posts_per_page' => 300,
             'fields'         => 'ids',
             'meta_query'     => array(
+                array('key' => 'gift_exchange_date', 'value' => $ymd),
                 array('key' => 'matched', 'value' => '1'),
                 array('key' => '_mm_reminder_sent', 'compare' => 'NOT EXISTS'),
             ),
@@ -1795,6 +1802,12 @@ class Groups extends Theme {
             $date = get_field('gift_exchange_date', $gid);
 
             if(!$date || $date !== $target) continue;
+
+            // Batch full: the rest of today's groups go in the next run (each group is marked when it starts).
+            if($sent >= self::REMINDER_BATCH){
+                if(!wp_next_scheduled('mm_exchange_reminders_more', array($ymd))) wp_schedule_single_event(time() + 120, 'mm_exchange_reminders_more', array($ymd));
+                break;
+            }
 
             // Mark first so an overlapping cron run can't send twice.
             if(!add_post_meta($gid, '_mm_reminder_sent', time(), true)) continue;
@@ -1827,6 +1840,7 @@ class Groups extends Theme {
                     'unsubscribe' => $uid,
                     'footer'      => 'You&rsquo;re getting this reminder because you&rsquo;re a member of '.esc_html($name).' on Manito Manita.',
                 ));
+                $sent++;
             }
         }
     }
