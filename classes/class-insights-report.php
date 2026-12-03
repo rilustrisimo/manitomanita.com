@@ -97,7 +97,7 @@ class InsightsReport {
             $steps = array(
                 array( 'key' => 'pro_sheet',    'step' => 'Opened the PRO sheet' ) + self::events( 'pro_sheet', $from, $to, 'pro|' ),
                 array( 'key' => 'pro_checkout', 'step' => 'Tapped card or PayPal' ) + self::events( 'pro_checkout', $from, $to, 'pro|' ),
-                array( 'key' => 'pro_order',    'step' => 'Submitted payment details (order created)' ) + self::events( 'pro_order', $from, $to, 'pro' ),
+                array( 'key' => 'pro_order',    'step' => 'Opened the card form or PayPal window (order created)' ) + self::events( 'pro_order', $from, $to, 'pro' ),
                 array( 'key' => 'purchase',     'step' => 'Paid' ) + self::events( 'purchase', $from, $to, 'pro' ),
             );
 
@@ -126,7 +126,7 @@ class InsightsReport {
                 'steps'   => array(
                     array( 'key' => 'pro_sheet',    'step' => 'Opened the Member+ panel' ) + self::events( 'pro_sheet', $from, $to, 'plus|' ),
                     array( 'key' => 'pro_checkout', 'step' => 'Tapped card or PayPal' ) + self::events( 'pro_checkout', $from, $to, 'plus|' ),
-                    array( 'key' => 'pro_order',    'step' => 'Submitted payment details (order created)' ) + self::events( 'pro_order', $from, $to, 'plus' ),
+                    array( 'key' => 'pro_order',    'step' => 'Opened the card form or PayPal window (order created)' ) + self::events( 'pro_order', $from, $to, 'plus' ),
                     array( 'key' => 'purchase',     'step' => 'Paid' ) + $paid,
                 ),
                 'slots'   => self::byMeta( 'pro_sheet', $from, $to, 'plus|' ),
