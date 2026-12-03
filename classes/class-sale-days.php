@@ -208,7 +208,7 @@ class SaleDays {
                 'highlight' => array( 'Your gift is for', $pairName ),
                 'body'      => array( '<p>Lazada and Shopee&rsquo;s <strong>' . $s['label'] . ' sale starts at midnight</strong>. Add your gift for the ' . esc_html( $name ) . ' exchange to your cart tonight, then check out when the deals open. Here&rsquo;s what ' . esc_html( $pairName ) . ' wants, plus ideas' . $under . '.</p>' ),
                 'button'    => array( 'See their wishlist', Emails::groupLink( $gid ) ),
-                'raw'       => Affiliate::shopEmailHtml( $gid, 'email-sale-wish', Groups::wishKeywords( $pair ), 'Shop for ' . $pairName ) . $ideas,
+                'raw'       => class_exists( 'EmailWishlist' ) ? EmailWishlist::html( $gid, $pair, $pairName, 'email-sale-item', 'email-sale-wish' ) . ( EmailWishlist::hasLinked( $pair ) ? '' : $ideas ) : Affiliate::shopEmailHtml( $gid, 'email-sale-wish', Groups::wishKeywords( $pair ), 'Shop for ' . $pairName ) . $ideas,
             );
         } else {
             $subject = $s['label'] . ' starts at midnight: exchange gift ideas' . $under;
@@ -243,11 +243,18 @@ class SaleDays {
             $members = Groups::memberIds( $gid );
             if ( count( $members ) < 3 ) continue;
             if ( get_field( 'matched', $gid ) ) {
-                if ( ! $out['shuffled'] ) foreach ( $members as $uid ) { if ( (int) get_field( 'pair', $uid, false ) ) { $out['shuffled'] = array( (int) $gid, (int) $uid ); break; } }
+                // Prefer a member whose match has wishes with shop links, so the preview shows the wishlist block.
+                if ( ! $out['shuffled'] || empty( $out['linked'] ) ) foreach ( $members as $uid ) {
+                    $pr = (int) get_field( 'pair', $uid, false );
+                    if ( ! $pr ) continue;
+                    $lk = class_exists( 'EmailWishlist' ) && EmailWishlist::hasLinked( $pr );
+                    if ( ! $out['shuffled'] || $lk ) { $out['shuffled'] = array( (int) $gid, (int) $uid ); $out['linked'] = $lk; }
+                    if ( $lk ) break;
+                }
             } elseif ( ! $out['open'] ) {
                 $out['open'] = array( (int) $gid, (int) $members[0] );
             }
-            if ( $out['shuffled'] && $out['open'] && $out['pro'] ) break;
+            if ( $out['shuffled'] && ! empty( $out['linked'] ) && $out['open'] && $out['pro'] ) break;
         }
 
         return $out;
@@ -296,7 +303,10 @@ class SaleDays {
         if ( isset( $_GET['mm_sale_test'] ) && current_user_can( 'manage_options' ) ) {
             $gid = absint( $_GET['mm_sale_test'] );
             $key = isset( self::sales()[ (string) ( $_GET['sale'] ?? '' ) ] ) ? (string) $_GET['sale'] : '1111';
-            $uid = get_post_type( $gid ) === 'groups' ? ( Groups::memberIds( $gid )[0] ?? 0 ) : 0;
+            $ids = get_post_type( $gid ) === 'groups' ? Groups::memberIds( $gid ) : array();
+            $uid = $ids[0] ?? 0;
+            foreach ( $ids as $m ) { $pr = (int) get_field( 'pair', $m, false ); if ( $pr && class_exists( 'EmailWishlist' ) && EmailWishlist::hasLinked( $pr ) ) { $uid = $m; break; } } // a member whose match has shop links
+            if ( ! $gid ) { $x = self::samples(); if ( $x['shuffled'] ) list( $gid, $uid ) = $x['shuffled']; } // ?mm_sale_test=0: any upcoming shuffled group
             if ( ! $uid ) wp_die( 'That group has no confirmed members to preview as.' );
             $ok = self::send( $key, $gid, $uid, wp_get_current_user()->user_email );
             wp_die( $ok ? 'Preview sent to ' . esc_html( wp_get_current_user()->user_email ) . ' (as a member of that group).' : 'Could not send the preview.' );

@@ -1669,7 +1669,9 @@ class Groups extends Theme {
             $pair = (int) get_field('pair', $uid, false);
             $pairName = $pair ? trim((string) get_field('screen_name', $pair)) : '';
             $first = trim((string) get_field('screen_name', $uid));
-            $shop = $pairName !== '' ? Affiliate::shopEmailHtml($gid, 'email-match-wish', self::wishKeywords($pair), 'Shop for '.$pairName) : '';
+            // The match's own wishes with product links (EmailWishlist); the keyword search only when none are linked.
+            $shop = class_exists('EmailWishlist') ? EmailWishlist::html($gid, $pair, $pairName, 'email-match-item', 'email-match-wish') : ($pairName !== '' ? Affiliate::shopEmailHtml($gid, 'email-match-wish', self::wishKeywords($pair), 'Shop for '.$pairName) : '');
+            $linked = $pair && class_exists('EmailWishlist') && EmailWishlist::hasLinked($pair);
 
             Emails::send((string) get_field('email', $uid), $name.' has been shuffled! See who you&rsquo;re giving a gift to', array(
                 'preheader' => 'Your Secret Santa match is ready. Open it to see their wishlist.',
@@ -1681,7 +1683,7 @@ class Groups extends Theme {
                 ),
                 'card'      => Emails::groupCard($gid),
                 'button'    => array('See their wishlist', $link),
-                'raw'       => $shop.$ideas.(class_exists('Ads') ? Ads::emailBlock('email-match', $gid) : ''),
+                'raw'       => $shop.($linked ? '' : $ideas).(class_exists('Ads') ? Ads::emailBlock('email-match', $gid) : ''),
                 'note'      => trim($proLine.($proLine ? '<br><br>' : '').$wlLine),
                 'footer'    => 'You&rsquo;re getting this because you&rsquo;re a member of '.esc_html($name).' on Manito Manita.',
             ));
@@ -1808,6 +1810,8 @@ class Groups extends Theme {
                 $pair = (int) get_field('pair', $uid, false);
                 $pairName = $pair ? trim((string) get_field('screen_name', $pair)) : '';
                 $done = get_post_meta($uid, '_mm_gift_status', true);
+                $shop = $done ? '' : (class_exists('EmailWishlist') ? EmailWishlist::html($gid, $pair, $pairName, 'email-reminder-item', 'email-reminder-wish') : ($pairName !== '' ? Affiliate::shopEmailHtml($gid, 'email-reminder-wish', self::wishKeywords($pair), 'Shop for '.$pairName) : ''));
+                $linked = $pair && class_exists('EmailWishlist') && EmailWishlist::hasLinked($pair);
 
                 Emails::send((string) get_field('email', $uid), '3 days to go: '.$name.' gift exchange', array( 'kind' => 'reminder',
                     'preheader'   => 'The exchange is on '.$when.'. '.($done ? 'You&rsquo;re all set!' : 'Still need a gift? Here are some ideas.'),
@@ -1819,7 +1823,7 @@ class Groups extends Theme {
                         : '<p>Haven&rsquo;t bought your gift yet? Check their wishlist, or pick from the ideas below.</p>'),
                     'card'        => Emails::groupCard($gid),
                     'button'      => array('See their wishlist', Emails::groupLink($gid)),
-                    'raw'         => ($done ? '' : ($pairName !== '' ? Affiliate::shopEmailHtml($gid, 'email-reminder-wish', self::wishKeywords($pair), 'Shop for '.$pairName) : '').$ideas).(class_exists('Ads') ? Ads::emailBlock('email-reminder', $gid) : ''),
+                    'raw'         => ($done ? '' : $shop.($linked ? '' : $ideas)).(class_exists('Ads') ? Ads::emailBlock('email-reminder', $gid) : ''),
                     'unsubscribe' => $uid,
                     'footer'      => 'You&rsquo;re getting this reminder because you&rsquo;re a member of '.esc_html($name).' on Manito Manita.',
                 ));
