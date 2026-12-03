@@ -1715,6 +1715,25 @@ html.mm-noscroll body {
     font-weight: 700;
 }
 
+.mm-upsell p.mm-pay__tip {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 0 0 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #fff8ec;
+    color: #5c4a2a;
+    font-size: 13px;
+    line-height: 1.45;
+    text-align: left;
+}
+
+.mm-upsell p.mm-pay__tip i {
+    margin-top: 2px;
+    color: #c1782b;
+}
+
 /* Optional extra block in a confirm sheet (e.g. the PRO exclusions offer before a free shuffle) */
 .mm-confirm .mm-confirm__extra {
     display: flex;

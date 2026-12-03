@@ -86,6 +86,9 @@ class Payments {
         $p = sanitize_key( $product );
         echo '<div class="mm-pay" data-mm-pay="' . esc_attr( $p ) . '">';
         echo '<p class="mm-pay__loading" data-mm-pay-loading><i class="fa-solid fa-spinner fa-spin"></i> Loading secure checkout&hellip;</p>';
+        // 2026-12-03: 15 of 23 groups that never paid opened the card form and left within seconds (no decline
+        // logged), so the debit card tip is shown before the form opens, not only after a failure.
+        echo '<p class="mm-pay__tip"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span><strong>Paying with a debit card?</strong> Turn on online payments in your bank app first (look for &ldquo;online&rdquo; or &ldquo;international&rdquo; transactions). No card? Use PayPal, or ask anyone in the group to pay.</span></p>';
         echo '<div id="mm-pay-card-' . esc_attr( $p ) . '" class="mm-pay__card"></div>';
         echo '<div class="mm-pay__or" hidden><span>or</span></div>';
         echo '<div id="mm-pay-pp-' . esc_attr( $p ) . '" class="mm-pay__paypal"></div>';
