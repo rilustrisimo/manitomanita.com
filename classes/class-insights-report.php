@@ -45,6 +45,13 @@ class InsightsReport {
     }
 
     /** meta => count for one event type, only metas starting with $prefix (shown without it). */
+    protected static function prefixKeys( $prefix, array $a ) {
+        $out = array();
+        foreach ( $a as $k => $v ) $out[ $prefix . $k ] = $v;
+
+        return $out;
+    }
+
     protected static function byMeta( $type, $from, $to, $prefix = '' ) {
         global $wpdb;
         $out = array();
@@ -98,6 +105,12 @@ class InsightsReport {
                 'steps'   => $steps,
                 'reasons' => self::byMeta( 'pro_sheet', $from, $to, 'pro|' ),
                 'methods' => self::byMeta( 'pro_checkout', $from, $to, 'pro|' ),
+                // Checkouts that didn't finish (cancel / error logged since 2026-12-03; declines since 2026-11-24).
+                'unfinished' => array_merge(
+                    self::prefixKeys( 'closed without paying: ', self::byMeta( 'pro_cancel', $from, $to, 'pro|' ) ),
+                    self::prefixKeys( 'payment window error: ', self::byMeta( 'pro_error', $from, $to, 'pro|' ) ),
+                    self::prefixKeys( 'declined by bank/PayPal: ', self::byMeta( 'pro_declined', $from, $to, 'pro|' ) )
+                ),
                 'credits' => self::events( 'purchase', $from, $to, 'credits' ),
                 'since'   => self::since( 'pro_sheet' ),
             );
@@ -281,6 +294,10 @@ class InsightsReport {
 
     protected static function later() {
         return array(
+            'load-pro-seo' => array( 'd' => '2026-12-03', 't' => 'Emails show the match\'s own wishes with product links instead of Shopee/Lazada search buttons (match, 12.12 sale-eve, 3-day reminder; new placements email-match-item, email-sale-item, email-reminder-item; old search buttons earned PHP 0.01 per click). Exchange reminders query only the target date and send 100 per run (the nightly job had CPU at 100% ~10:20-11 pm). Server load log (Traffic > Server load, export 7c). PRO checkout logs when the PayPal/card window is closed or errors (pro_cancel, pro_error). New search titles: Monito Monita generator, Secret Santa generator, virtual Secret Santa, Kris Kringle generator.' ),
+            'share-links'  => array( 'd' => '2026-11-30', 't' => 'Wishlist links copied from the TikTok/Shopee/Lazada app Share button (about 48k, which told the app who opened them) are opened as the clean product page at click time; other affiliates\' Shopee short links now carry our Involve tag; TikTok links go through the click redirect (share_click event). Registry pages: header button says Create Registry.' ),
+            'registry-hub' => array( 'd' => '2026-11-29', 't' => 'Gift registry hub /gift-registry-philippines/ (online vs store registry, every occasion) and 6 more registry guides: birthday, kids birthday, bridal shower, anniversary, Christmas wishlist, First Communion. Baptism title adds "Christening", baby shower title adds "Baby Registry". Footer: 6 biggest occasions + All gift registries.' ),
+            'gift-guides'  => array( 'd' => '2026-11-25', 't' => '15 gift idea pages with Shopee/Lazada buttons (10 "something X" themes, office/kids/teachers/funny, hub /monito-monita-gift-ideas/), placements guide-<slug>. "Monito Monita" spelling in the homepage H1 and the PHP 300/500/1000 guide titles. AI search tracking (Traffic > AI search: GA4 visits from AI assistants + AI crawler log).' ),
             'seo-generator' => array( 'd' => '2026-11-14', 't' => 'Monito Monita generator page: new search title "Monito Monita Online: Free Name Draw in 2 Minutes (2026)" and description (was 2.5% CTR at position 3). Scorecard: Member+ sales and revenue shown apart from PRO.' ),
             'member-plus-2' => array( 'd' => '2026-11-13', 't' => 'Member+ phase 2: Wishlist+ (photo per wish, pinned top wish, About you sizes/likes) and a thank-you card to your Secret Santa from the exchange date (emailed + on their See Match). See Match prompts members without Member+ to send one. WP Admin: Members > Member+ to give/remove it for free.' ),
             'member-plus' => array( 'd' => '2026-11-13', 't' => 'Member+ launched: PHP 99 one time for a member\'s own card (free or PRO groups): change own name/screen name/email (new email confirmed, one email per group), card color theme, emoji badge, sparkle frame. Offered by a chip on each card, a "your card" bar, the member popup and "Get yours" on Member+ cards. Edit-member form (42) locked to PRO organizers.' ),
@@ -375,6 +392,8 @@ class InsightsReport {
         $md[] = $f['reasons'] ? self::table( array( 'Reason', 'Opens' ), array_map( null, array_keys( $f['reasons'] ), array_values( $f['reasons'] ) ) ) : "_None in this period._\n";
         $md[] = '### Payment method tapped';
         $md[] = $f['methods'] ? self::table( array( 'Method', 'Taps' ), array_map( null, array_keys( $f['methods'] ), array_values( $f['methods'] ) ) ) : "_None in this period._\n";
+        $md[] = '### Why checkouts didn\'t finish (closed / error logged since 2026-12-03, declines since 2026-11-24)';
+        $md[] = ! empty( $f['unfinished'] ) ? self::table( array( 'What happened', 'Times' ), array_map( null, array_keys( $f['unfinished'] ), array_values( $f['unfinished'] ) ) ) : "_None in this period._\n";
 
         $pf = self::plusFunnel( $from, $to );
         $md[] = '## Member+ funnel (PHP 99 per member, their own card; site log)';

@@ -34,10 +34,25 @@ class SEO {
     const HOME_TITLE = 'Manito Manita: Free Monito Monita & Online Bunutan Generator'; // 2026-11-09: "monito monita" had 675 impressions at 1.6% CTR
     /** Search title / description overrides for other pages, by slug (beat what Yoast has stored). */
     const PAGES = array(
-        // 2026-11-14: 528 impressions at 2.5% CTR, position 3 (Search Console Nov 8-11)
+        // 2026-11-14: "Monito Monita Online: Free Name Draw in 2 Minutes (2026)" (was 2.5% CTR at position 3); replaced 2026-12-03 below.
+        // 2026-12-03: low click rates in Search Console (Nov 3-29): 2.2% at position 3.9 / 1.1% at 6.6 / 0.6% at 3.7 /
+        // 2.1% at 6.8. Year, "free", the Philippine angle and what you get (wishlists, OFW family) up front.
+        'secret-santa-generator' => array(
+            'Secret Santa Generator 2026: Free Name Draw with Wishlists (PH)',
+            'Free Secret Santa generator for your office, barkada or family. Share one link, everyone joins by phone and adds a wishlist, and each person privately gets their match by email. No app, no sign-up.',
+        ),
+        'virtual-secret-santa' => array(
+            'Virtual Secret Santa 2026: Free Online Draw for Remote Teams & OFW Families',
+            'Do your Secret Santa online with remote teammates or family abroad. Free name draw, wishlists with shop links, shipping addresses and email reminders. Works on any phone, no app.',
+        ),
+        'kris-kringle-generator-philippines' => array(
+            'Kris Kringle Generator Philippines 2026: Free Online Bunutan',
+            'Free Kris Kringle name draw for your office or barkada Christmas party. Wishlists, gift ideas within your peso budget and private email matches. Set up in 2 minutes, no app.',
+        ),
+        // 2026-12-03 (second try; 2026-11-14 title stayed at 2.2%): lead with "generator", the word people search.
         'monito-monita-generator' => array(
-            'Monito Monita Online: Free Name Draw in 2 Minutes (2026)',
-            'Draw Monito Monita names online for free. Share one link, everyone joins by phone, gets their match by email and adds a wishlist. No app needed.',
+            'Monito Monita Generator 2026: Free Online Draw with Wishlists',
+            'Draw Monito Monita names online for free. Share one link, everyone joins by phone, adds a wishlist and gets their match by email. Gift ideas within your budget. No app needed.',
         ),
         // 2026-11-25: budget guides also carry the "Monito Monita" spelling (monitomonita.com targets it); descriptions unchanged.
         'exchange-gift-ideas-300-pesos' => array(

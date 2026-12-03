@@ -161,11 +161,13 @@ class Payments {
         }
 
         var serverError = ''; // why our server refused to start the order, shown as is
+        var lastSrc = '';     // card or paypal, for the cancel / error steps
         var cfg = {
             // Funnel order: begin_checkout when card/PayPal is tapped, add_payment_info when the details are
             // submitted (PayPal asks for the order only then), purchase when captured.
             onClick: function(data){
                 var src = data ? data.fundingSource : '';
+                lastSrc = src || '';
                 if (src === 'card') cardLoading();
                 track('begin_checkout', { currency: 'PHP', value: item.price, payment_type: src, items: [item] });
                 step('checkout', src);
@@ -200,8 +202,12 @@ class Payments {
                     fail('Network error. If you were charged, please contact us with your PayPal receipt.');
                 });
             },
+            // Closed the PayPal / card window without paying (2026-12-03: 70 of 111 orders were never paid and
+            // nothing said why; declines after approval were the only failure logged).
+            onCancel: function(){ step('cancel', lastSrc); },
             onError: function(err){
                 if (window.console) console.warn('PayPal', err);
+                step('error', lastSrc + '_' + String((err && (err.message || err.name)) || err || 'unknown').replace(/[^a-z0-9]+/gi, '_').slice(0, 30));
                 if (serverError) { fail(serverError); serverError = ''; return; } // our own message (e.g. already PRO)
                 fail('The payment didn’t go through, so nothing was charged.\n\nIf you used a debit card, your bank may block online payments until you turn them on in your bank app. You can also try a credit card, or pay with PayPal.');
             }
@@ -371,7 +377,7 @@ class Payments {
         $step    = sanitize_key( (string) ( $_POST['step'] ?? '' ) );
         $product = sanitize_key( (string) ( $_POST['product'] ?? '' ) );
         $gid     = absint( $_POST['gid'] ?? 0 );
-        if ( in_array( $step, array( 'sheet', 'checkout' ), true ) && isset( self::$products[ $product ] ) && get_post_type( $gid ) === 'groups' && class_exists( 'Insights' ) ) {
+        if ( in_array( $step, array( 'sheet', 'checkout', 'cancel', 'error' ), true ) && isset( self::$products[ $product ] ) && get_post_type( $gid ) === 'groups' && class_exists( 'Insights' ) ) {
             Insights::log( 'pro_' . $step, $gid, 0, 0, $product . '|' . substr( sanitize_key( (string) ( $_POST['detail'] ?? '' ) ), 0, 40 ) );
         }
         wp_die( '', '', array( 'response' => 204 ) );
