@@ -210,7 +210,7 @@
                 // Server load: every request that reached WordPress (own log), by endpoint and hour.
                 h += '<h2 class="mmi-h2">Server load</h2>' + note('Every request that reached WordPress (pages served from the cache never do), counted since ' + esc(ld.since || 'today') + '. CPU = processor time used. The plan has 2 CPU cores, about 120 CPU-minutes per hour; Hostinger shows 100% when we use them all.');
                 h += '<div class="mmi-cards">' + card('Requests', num(ld.requests), false, 'that reached WordPress') + card('Average time', num(ld.avg) + ' ms', false, 'per request') + card('CPU used', num(ld.cpu_min, 1) + ' min', false, 'in this period') + card('Took 2 s or more', num(ld.slow), false, 'requests') + card('Bots', num(ld.bot_share, 1) + '%', false, 'of the CPU') + '</div>';
-                h += bars('CPU minutes per hour of day (Manila, average per day)', ld.hours);
+                h += bars('CPU minutes per hour of day (Manila, average per day; 120 = both cores busy all hour)', ld.hours, function (v) { return num(v, 1); });
                 h += table('Endpoints by CPU used', [
                     { label: 'What', get: function (r) { return esc(r.kind) + ' <small class="mmi-muted">' + esc(r.path) + '</small>' + (r.action ? '<br><small>' + esc(r.action) + '</small>' : ''); } },
                     { label: 'Requests', num: 1, get: function (r) { return num(r.n); } },

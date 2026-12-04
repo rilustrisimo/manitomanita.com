@@ -23,8 +23,18 @@ jQuery(function ($) {
         return pending[uid];
     }
 
-    // Start loading as soon as the finger or mouse is on a card, so the popup usually opens already filled.
-    $(document).on('pointerenter touchstart', '#cards-container .mm-member', function () { load($(this)); });
+    // Prefetch only when a mouse rests on a card (150 ms). 2026-12-04: prefetching on touchstart loaded a card for
+    // every card a thumb crossed while scrolling (60k requests in a day, 3.6 per page view, a third of the CPU).
+    // On touch screens the card loads when it's tapped; the popup shows a placeholder meanwhile.
+    var hoverTimer = null;
+    $(document).on('pointerenter', '#cards-container .mm-member', function (e) {
+        var pt = e.originalEvent && e.originalEvent.pointerType;
+        if (pt && pt !== 'mouse') return;
+        var $c = $(this);
+        clearTimeout(hoverTimer);
+        hoverTimer = setTimeout(function () { load($c); }, 150);
+    });
+    $(document).on('pointerleave', '#cards-container .mm-member', function () { clearTimeout(hoverTimer); });
 
     $(document).on('mm:member-open', function (e, $card, $inner) {
         if ($card.find('.mm-member-details').attr('data-mm-details') === '1') return;

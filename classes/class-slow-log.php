@@ -25,6 +25,7 @@ class SlowLog {
 
     protected static $ru0 = null;
     protected static $hooks = array();
+    protected static $cronHooks = null; // hook names that have scheduled events (cron requests only)
 
     public static function init() {
         self::$ru0 = function_exists( 'getrusage' ) ? getrusage() : null;
@@ -67,8 +68,14 @@ class SlowLog {
         $wpdb->query( $wpdb->prepare( 'DELETE FROM ' . self::table() . ' WHERE d < %s', wp_date( 'Y-m-d', time() - self::KEEP_DAYS * DAY_IN_SECONDS ) ) );
     }
 
+    /** Cron requests: every scheduled job that ran (ours and plugins', e.g. Jetpack or LiteSpeed). */
     public static function hook( $tag ) {
-        if ( is_string( $tag ) && strpos( $tag, 'mm_' ) === 0 && ! isset( self::$hooks[ $tag ] ) && count( self::$hooks ) < 6 ) self::$hooks[ $tag ] = 1;
+        if ( ! is_string( $tag ) || isset( self::$hooks[ $tag ] ) || count( self::$hooks ) >= 8 ) return;
+        if ( self::$cronHooks === null ) {
+            self::$cronHooks = array();
+            if ( function_exists( '_get_cron_array' ) ) foreach ( (array) _get_cron_array() as $events ) foreach ( (array) $events as $h => $x ) self::$cronHooks[ $h ] = 1;
+        }
+        if ( isset( self::$cronHooks[ $tag ] ) ) self::$hooks[ $tag ] = 1;
     }
 
     /** Which endpoint this request was: array( kind, path, action ). */
@@ -82,7 +89,7 @@ class SlowLog {
         if ( defined( 'DOING_CRON' ) && DOING_CRON ) {
             $h = array_keys( self::$hooks );
             sort( $h );
-            return array( 'cron', '/wp-cron.php', $h ? implode( ',', $h ) : '(other jobs)' );
+            return array( 'cron', '/wp-cron.php', $h ? substr( implode( ',', $h ), 0, 80 ) : '(no job due)' );
         }
         if ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() ) return array( 'ajax', '/wp-admin/admin-ajax.php', sanitize_key( (string) ( $_REQUEST['action'] ?? '' ) ) );
         if ( ! empty( $_GET['mm_go'] ) ) return array( 'go', '/?mm_go', sanitize_key( (string) ( $_GET['p'] ?? '' ) ) );
@@ -137,8 +144,9 @@ class SlowLog {
         }, $top );
 
         $hours = array_fill( 0, 24, 0 );
-        foreach ( $wpdb->get_results( "SELECT h, SUM(cpu) cpu FROM $t $w GROUP BY h", ARRAY_A ) as $r ) $hours[ (int) $r['h'] ] = round( $r['cpu'] / 60000, 1 );
-        $days = max( 1, (int) round( ( strtotime( $p[1] ) - strtotime( $p[0] ) ) / DAY_IN_SECONDS ) + 1 );
+        foreach ( $wpdb->get_results( "SELECT h, SUM(cpu) cpu FROM $t $w GROUP BY h", ARRAY_A ) as $r ) $hours[ (int) $r['h'] ] = $r['cpu'] / 60000;
+        // Average over the days that have data (the log started 2026-12-03), not the whole period.
+        $days = max( 1, (int) $wpdb->get_var( "SELECT COUNT(DISTINCT d) FROM $t $w" ) );
 
         $since = $wpdb->get_var( "SELECT MIN(d) FROM $t" );
 
