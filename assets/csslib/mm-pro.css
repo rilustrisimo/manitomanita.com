@@ -1727,9 +1727,9 @@ html.mm-noscroll body {
 }
 
 /* GCash, confirmed by hand (GcashPay) */
-.mm-upsell .mm-gcash { margin-top: 4px; text-align: left; }
+.mm-upsell .mm-gcash { margin: 0; text-align: left; }
+.mm-upsell .mm-gcash__or { margin: 14px 0 10px; }
 .mm-upsell .mm-gcash, .mm-upsell .mm-gcash * { box-sizing: border-box; }
-.mm-upsell .mm-gcash .mm-pay__or { margin: 4px 0 10px; }
 .mm-upsell .mm-gcash__open {
     display: flex; align-items: center; justify-content: center; gap: 8px;
     width: 100%; height: 48px; padding: 0 16px;
@@ -1765,7 +1765,7 @@ html.mm-noscroll body {
     display: flex; gap: 10px; align-items: flex-start;
     padding: 12px 14px; border-radius: 10px; background: #e9f7ef; color: #1d5b36; font-size: 14px; line-height: 1.45;
 }
-.mm-upsell .mm-gcash--pending { margin-top: 10px; background: #fff6e5; color: #6b4a10; }
+.mm-upsell .mm-gcash--pending { background: #fff6e5; color: #6b4a10; }
 .mm-upsell .mm-gcash__done i, .mm-upsell .mm-gcash--pending i { margin-top: 3px; }
 .mm-upsell .mm-gcash__done[hidden], .mm-upsell .mm-gcash__panel[hidden], .mm-upsell p.mm-gcash__error[hidden] { display: none; }
 
