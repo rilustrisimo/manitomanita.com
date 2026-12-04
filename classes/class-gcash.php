@@ -120,6 +120,8 @@ class GcashPay {
             <li>Then send us the <strong>reference number</strong> or a <strong>screenshot of the receipt</strong>.</li>
         </ol>
         <img class="mm-gcash__qr" src="<?php echo esc_url( get_template_directory_uri() . '/assets/images/gcash-qr.jpg' ); ?>" width="243" height="300" alt="GCash QR code for <?php echo esc_attr( self::PAYEE ); ?>" loading="lazy">
+        <a class="mm-gcash__dl" href="<?php echo esc_url( get_template_directory_uri() . '/assets/images/gcash-qr.jpg' ); ?>" download="manito-manita-gcash-qr.jpg"><i class="fa-solid fa-download" aria-hidden="true"></i> Download QR</a>
+        <p class="mm-gcash__hint">Paying on this phone? Save the QR, then in GCash tap <strong>QR</strong> &rarr; <strong>Upload QR</strong> and pick it.</p>
         <form class="mm-gcash__form" data-mm-gcash-form novalidate>
             <input type="hidden" name="action" value="mm_gcash_submit">
             <input type="hidden" name="gid" value="<?php echo (int) $gid; ?>">

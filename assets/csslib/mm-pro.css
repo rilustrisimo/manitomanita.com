@@ -1744,6 +1744,13 @@ html.mm-noscroll body {
 .mm-upsell .mm-gcash__steps { margin: 0 0 10px; padding-left: 18px; color: #1b1b1b; font-size: 14px; line-height: 1.5; }
 .mm-upsell .mm-gcash__steps li { margin-bottom: 4px; }
 .mm-upsell .mm-gcash__qr { display: block; width: 100%; max-width: 230px; height: auto; margin: 0 auto 12px; border-radius: 12px; }
+.mm-upsell a.mm-gcash__dl {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    width: 100%; max-width: 230px; height: 40px; margin: 0 auto 6px;
+    border: 1px solid #005ce5; border-radius: 8px; background: #fff; color: #005ce5;
+    font-size: 14px; font-weight: 700; text-decoration: none;
+}
+.mm-upsell p.mm-gcash__hint { margin: 0 0 14px; color: #5b6475; font-size: 12.5px; line-height: 1.45; text-align: center; }
 .mm-upsell .mm-gcash__form label { display: block; margin: 0 0 10px; color: #3a3a3a; font-size: 13px; font-weight: 700; }
 .mm-upsell .mm-gcash__form input[type=text], .mm-upsell .mm-gcash__form input[type=email] {
     display: block; width: 100%; margin-top: 4px; padding: 10px 12px;
