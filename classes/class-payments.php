@@ -88,7 +88,7 @@ class Payments {
         echo '<p class="mm-pay__loading" data-mm-pay-loading><i class="fa-solid fa-spinner fa-spin"></i> Loading secure checkout&hellip;</p>';
         // 2026-12-03: 15 of 23 groups that never paid opened the card form and left within seconds (no decline
         // logged), so the debit card tip is shown before the form opens, not only after a failure.
-        echo '<p class="mm-pay__tip"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span><strong>Paying with a debit card?</strong> Turn on online payments in your bank app first (look for &ldquo;online&rdquo; or &ldquo;international&rdquo; transactions). No card? Use PayPal, or ask anyone in the group to pay.</span></p>';
+        echo '<p class="mm-pay__tip"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span><strong>Debit card?</strong> Turn on online payments in your bank app first.</span></p>';
         echo '<div id="mm-pay-card-' . esc_attr( $p ) . '" class="mm-pay__card"></div>';
         echo '<div class="mm-pay__or" hidden><span>or</span></div>';
         echo '<div id="mm-pay-pp-' . esc_attr( $p ) . '" class="mm-pay__paypal"></div>';
@@ -475,6 +475,23 @@ class Payments {
             return true;
         }
 
+        return self::grant( $gid, $product, $orderId, (float) $amount['value'] );
+    }
+
+    /** Price of a product in PHP (e.g. 199.0 for PRO). */
+    public static function amount( $product ) {
+        return isset( self::$products[ $product ] ) ? (float) self::$products[ $product ]['amount'] : 0.0;
+    }
+
+    /**
+     * Gives a group what it paid for (PRO or unshuffle credits): used by PayPal (apply) and by confirmed
+     * GCash payments (GcashPay). Same fields, Insights sale, GA4 purchase and organizer email either way.
+     * Returns true (also when this order id was already applied).
+     */
+    public static function grant( $gid, $product, $orderId, $value ) {
+        $gid = absint( $gid );
+        if ( ! in_array( $product, array( 'pro', 'credits' ), true ) || get_post_type( $gid ) !== 'groups' || $orderId === '' ) return 'unknown item';
+
         $paid = (array) get_post_meta( $gid, self::PAID_META, true );
         if ( in_array( $orderId, $paid, true ) ) return true; // already applied
 
@@ -491,8 +508,8 @@ class Payments {
         $current = (string) get_field( 'order_id', $gid );
         update_field( 'order_id', $current !== '' ? $current . ',' . $orderId : $orderId, $gid );
 
-        self::$tracked = self::ga4Purchase( $orderId, $product, (float) $amount['value'] );
-        if ( class_exists( 'Insights' ) ) Insights::log( 'purchase', $gid, 0, (float) $amount['value'], $product );
+        self::$tracked = self::ga4Purchase( $orderId, $product, (float) $value );
+        if ( class_exists( 'Insights' ) ) Insights::log( 'purchase', $gid, 0, (float) $value, $product );
         if ( $product === 'pro' ) self::emailModerator( $gid );
 
         return true;

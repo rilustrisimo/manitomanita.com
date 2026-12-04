@@ -51,7 +51,8 @@ $mm_each = $mm_n >= 4 ? (int) ceil( 199 / $mm_n ) : 0;
             <div class="paypal-pay mm-upsell__pay">
                 <?php get_template_part( 'paypal/index', 'paypal' ); ?>
             </div>
-            <p class="mm-upsell__secure"><i class="fa-solid fa-lock"></i> Secure checkout by PayPal &middot; <b>no PayPal account needed</b> for cards</p>
+            <p class="mm-upsell__secure"><i class="fa-solid fa-lock"></i> Secure by PayPal &middot; <b>no PayPal account needed</b> for cards</p>
+            <?php if ( class_exists( 'GcashPay' ) ) GcashPay::panel( (int) $mm_g->getGroupId() ); // GCash, confirmed by hand (2026-12-04) ?>
         </div>
 
         <h3 class="mm-upsell__h3">What you get</h3>

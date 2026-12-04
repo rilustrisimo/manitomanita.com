@@ -111,6 +111,7 @@ class InsightsReport {
                     self::prefixKeys( 'payment window error: ', self::byMeta( 'pro_error', $from, $to, 'pro|' ) ),
                     self::prefixKeys( 'declined by bank/PayPal: ', self::byMeta( 'pro_declined', $from, $to, 'pro|' ) )
                 ),
+                'gcash'   => self::byMeta( 'pro_gcash', $from, $to, 'pro|' ), // submitted / confirmed / rejected (since 2026-12-04)
                 'credits' => self::events( 'purchase', $from, $to, 'credits' ),
                 'since'   => self::since( 'pro_sheet' ),
             );
@@ -392,6 +393,8 @@ class InsightsReport {
         $md[] = $f['reasons'] ? self::table( array( 'Reason', 'Opens' ), array_map( null, array_keys( $f['reasons'] ), array_values( $f['reasons'] ) ) ) : "_None in this period._\n";
         $md[] = '### Payment method tapped';
         $md[] = $f['methods'] ? self::table( array( 'Method', 'Taps' ), array_map( null, array_keys( $f['methods'] ), array_values( $f['methods'] ) ) ) : "_None in this period._\n";
+        $md[] = '### GCash payments (confirmed by hand, since 2026-12-04)';
+        $md[] = ! empty( $f['gcash'] ) ? self::table( array( 'Status', 'Times' ), array_map( null, array_keys( $f['gcash'] ), array_values( $f['gcash'] ) ) ) : "_None in this period._\n";
         $md[] = '### Why checkouts didn\'t finish (closed / error logged since 2026-12-03, declines since 2026-11-24)';
         $md[] = ! empty( $f['unfinished'] ) ? self::table( array( 'What happened', 'Times' ), array_map( null, array_keys( $f['unfinished'] ), array_values( $f['unfinished'] ) ) ) : "_None in this period._\n";
 
