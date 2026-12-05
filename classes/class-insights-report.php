@@ -104,7 +104,7 @@ class InsightsReport {
         return self::cached( 'funnel|' . $from . '|' . $to, $to, function () use ( $from, $to ) {
             $steps = array(
                 array( 'key' => 'pro_sheet',    'step' => 'Opened the PRO sheet' ) + self::events( 'pro_sheet', $from, $to, 'pro|' ),
-                array( 'key' => 'pro_checkout', 'step' => 'Tapped card or PayPal' ) + self::events( 'pro_checkout', $from, $to, 'pro|' ),
+                array( 'key' => 'pro_checkout', 'step' => 'Tapped a payment option (card, PayPal or GCash)' ) + self::events( 'pro_checkout', $from, $to, 'pro|' ),
                 array( 'key' => 'pro_order',    'step' => 'Opened the card form or PayPal window (order created)' ) + self::events( 'pro_order', $from, $to, 'pro' ),
                 array( 'key' => 'purchase',     'step' => 'Paid' ) + self::events( 'purchase', $from, $to, 'pro' ),
             );
@@ -304,6 +304,8 @@ class InsightsReport {
 
     protected static function later() {
         return array(
+            'pay-order'    => array( 'd' => '2026-12-05', 't' => 'PRO sheet: card/PayPal back on top with "PRO turns on right away", GCash moved below it ("or pay with GCash"; a pending GCash payment still shows on top). The debit card tip shows only once the card form opens. Funnel step renamed "Tapped a payment option (card, PayPal or GCash)", with taps per option on the Revenue tab. Dec 4 (GCash on top): all 7 payment taps were GCash, 0 card/PayPal.' ),
+            'gcash'        => array( 'd' => '2026-12-04', 't' => 'PRO by GCash, confirmed by hand: personal GCash QR + reference number or receipt screenshot, confirmed in WP Admin > GCash payments (8 am - 10 pm), then PRO turns on and the organizer is emailed. Shown as the FIRST payment option (above card/PayPal). Debit card tip above the card button. Events pro_gcash submitted/confirmed/rejected; "How PRO was paid".' ),
             'load-pro-seo' => array( 'd' => '2026-12-03', 't' => 'Emails show the match\'s own wishes with product links instead of Shopee/Lazada search buttons (match, 12.12 sale-eve, 3-day reminder; new placements email-match-item, email-sale-item, email-reminder-item; old search buttons earned PHP 0.01 per click). Exchange reminders query only the target date and send 100 per run (the nightly job had CPU at 100% ~10:20-11 pm). Server load log (Traffic > Server load, export 7c). PRO checkout logs when the PayPal/card window is closed or errors (pro_cancel, pro_error). New search titles: Monito Monita generator, Secret Santa generator, virtual Secret Santa, Kris Kringle generator.' ),
             'share-links'  => array( 'd' => '2026-11-30', 't' => 'Wishlist links copied from the TikTok/Shopee/Lazada app Share button (about 48k, which told the app who opened them) are opened as the clean product page at click time; other affiliates\' Shopee short links now carry our Involve tag; TikTok links go through the click redirect (share_click event). Registry pages: header button says Create Registry.' ),
             'registry-hub' => array( 'd' => '2026-11-29', 't' => 'Gift registry hub /gift-registry-philippines/ (online vs store registry, every occasion) and 6 more registry guides: birthday, kids birthday, bridal shower, anniversary, Christmas wishlist, First Communion. Baptism title adds "Christening", baby shower title adds "Baby Registry". Footer: 6 biggest occasions + All gift registries.' ),

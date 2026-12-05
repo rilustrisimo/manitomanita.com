@@ -87,8 +87,8 @@ class Payments {
         echo '<div class="mm-pay" data-mm-pay="' . esc_attr( $p ) . '">';
         echo '<p class="mm-pay__loading" data-mm-pay-loading><i class="fa-solid fa-spinner fa-spin"></i> Loading secure checkout&hellip;</p>';
         // 2026-12-03: 15 of 23 groups that never paid opened the card form and left within seconds (no decline
-        // logged), so the debit card tip is shown before the form opens, not only after a failure.
-        echo '<p class="mm-pay__tip"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span><strong>Debit card?</strong> Turn on online payments in your bank app first.</span></p>';
+        // logged), so the debit card tip shows as the card form opens (hidden until then, to keep the sheet short).
+        echo '<p class="mm-pay__tip" data-mm-pay-tip hidden><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span><strong>Debit card?</strong> Turn on online payments in your bank app first.</span></p>';
         echo '<div id="mm-pay-card-' . esc_attr( $p ) . '" class="mm-pay__card"></div>';
         echo '<div class="mm-pay__or" hidden><span>or</span></div>';
         echo '<div id="mm-pay-pp-' . esc_attr( $p ) . '" class="mm-pay__paypal"></div>';
@@ -147,6 +147,8 @@ class Payments {
         // Instant feedback while PayPal loads its secure card form (it's PayPal's own page, embedded).
         function cardLoading(){
             var box = document.getElementById('mm-pay-card-<?php echo esc_js( $p ); ?>');
+            var tip = wrap.querySelector('[data-mm-pay-tip]');
+            if (tip) tip.hidden = false;
             if (!box || document.getElementById('mm-card-wait')) return;
             var start = box.offsetHeight;
             var note = document.createElement('p');
@@ -160,7 +162,7 @@ class Payments {
                 ro.observe(box);
             }
             setTimeout(done, 6000);
-            setTimeout(function(){ box.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
+            setTimeout(function(){ (tip || box).scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
         }
 
         var serverError = ''; // why our server refused to start the order, shown as is

@@ -48,11 +48,13 @@ $mm_each = $mm_n >= 4 ? (int) ceil( 199 / $mm_n ) : 0;
             <?php if ( $mm_each ) : ?>
             <p class="mm-upsell__each">That&rsquo;s about <b>&#8369;<?php echo (int) $mm_each; ?> per person</b> for your <?php echo (int) $mm_n; ?> members.</p>
             <?php endif; ?>
-            <?php if ( class_exists( 'GcashPay' ) ) GcashPay::panel( (int) $mm_g->getGroupId() ); // GCash first (most buyers have it), confirmed by hand ?>
+            <?php if ( class_exists( 'GcashPay' ) ) GcashPay::notice( (int) $mm_g->getGroupId() ); // a GCash payment waiting to be confirmed ?>
+            <p class="mm-upsell__instant"><i class="fa-solid fa-bolt" aria-hidden="true"></i> Card or PayPal: <b>PRO turns on right away</b></p>
             <div class="paypal-pay mm-upsell__pay">
                 <?php get_template_part( 'paypal/index', 'paypal' ); ?>
             </div>
             <p class="mm-upsell__secure"><i class="fa-solid fa-lock"></i> Secure by PayPal &middot; <b>no PayPal account needed</b> for cards</p>
+            <?php if ( class_exists( 'GcashPay' ) ) GcashPay::panel( (int) $mm_g->getGroupId() ); // GCash last: confirmed by hand, within the day ?>
         </div>
 
         <h3 class="mm-upsell__h3">What you get</h3>

@@ -98,21 +98,30 @@ class GcashPay {
 
     /* ------------------------------------------------------------------ PRO sheet */
 
-    /** "Pay with GCash" button and its panel: the first payment option in the PRO sheet (above card / PayPal). */
-    public static function panel( $gid ) {
+    /**
+     * A GCash payment for this group waiting to be confirmed: shown above card / PayPal, so nobody pays twice.
+     */
+    public static function notice( $gid ) {
         $gid = (int) $gid;
         if ( ! $gid || get_field( 'pro', $gid ) ) return;
-        $amount = Payments::amount( self::PRODUCT );
         $p = self::pending( $gid );
+        if ( ! $p ) return;
+        echo '<div class="mm-gcash mm-gcash--pending"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i><span><strong>A GCash payment for this group is being confirmed</strong> (sent ' . esc_html( mysql2date( 'M j, g:i a', $p->created ) ) . '). PRO turns on as soon as it&rsquo;s confirmed, within the day (' . self::HOURS . '). Didn&rsquo;t send it yourself? Wait for it before paying.</span></div>';
+    }
 
-        if ( $p ) {
-            echo '<div class="mm-gcash mm-gcash--pending"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i><span><strong>A GCash payment for this group is being confirmed</strong> (sent ' . esc_html( mysql2date( 'M j, g:i a', $p->created ) ) . '). PRO turns on as soon as it&rsquo;s confirmed, within the day (' . self::HOURS . '). Didn&rsquo;t send it yourself? Wait for it before paying.</span></div><div class="mm-pay__or mm-gcash__or"><span>or pay by card or PayPal</span></div>';
-            return;
-        }
+    /**
+     * "Pay with GCash" button and its panel, below card / PayPal. 2026-12-04 it was the first option: all 7
+     * payment taps went to GCash, none to card/PayPal (instant), and only 1 real GCash payment came in.
+     */
+    public static function panel( $gid ) {
+        $gid = (int) $gid;
+        if ( ! $gid || get_field( 'pro', $gid ) || self::pending( $gid ) ) return; // pending: notice() above
+        $amount = Payments::amount( self::PRODUCT );
         ?>
+<div class="mm-pay__or mm-gcash__or"><span>or pay with GCash</span></div>
 <div class="mm-gcash" data-mm-gcash>
     <button type="button" class="mm-gcash__open" data-mm-gcash-open aria-expanded="false" aria-label="Pay with GCash"><span>Pay with</span><img src="<?php echo esc_url( get_template_directory_uri() . '/assets/images/gcash-logo.png' ); ?>" width="86" height="26" alt="GCash"></button>
-    <p class="mm-gcash__note">Scan our QR, then we confirm it within the day</p>
+    <p class="mm-gcash__note">Scan our QR &middot; PRO turns on once we confirm it (<?php echo self::HOURS; ?>)</p>
     <div class="mm-gcash__panel" data-mm-gcash-panel hidden>
         <ol class="mm-gcash__steps">
             <li>Scan with GCash and send exactly <strong>&#8369;<?php echo esc_html( number_format( $amount ) ); ?></strong> to <strong><?php echo esc_html( self::PAYEE ); ?></strong> <small>(<?php echo self::MOBILE; ?>)</small>.</li>
@@ -136,7 +145,6 @@ class GcashPay {
         <div class="mm-gcash__done" data-mm-gcash-done hidden></div>
     </div>
 </div>
-<div class="mm-pay__or mm-gcash__or"><span>or pay by card or PayPal</span></div>
 <script>
 (function(){
     var box = document.querySelector('[data-mm-gcash]'); if (!box) return;

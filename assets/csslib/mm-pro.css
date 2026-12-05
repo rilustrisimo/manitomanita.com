@@ -1728,7 +1728,11 @@ html.mm-noscroll body {
 
 /* GCash, confirmed by hand (GcashPay) */
 .mm-upsell .mm-gcash { margin: 0; text-align: left; }
-.mm-upsell .mm-gcash__or { margin: 14px 0 10px; }
+.mm-upsell .mm-gcash__or { margin: 16px 0 10px; }
+.mm-upsell .mm-gcash--pending { margin: 0 0 12px; }
+.mm-upsell p.mm-pay__tip[hidden] { display: none; }
+.mm-upsell p.mm-upsell__instant { margin: 0 0 8px; color: #3a3a3a; font-size: 13px; text-align: center; }
+.mm-upsell p.mm-upsell__instant i { color: #c99a2e; }
 .mm-upsell .mm-gcash, .mm-upsell .mm-gcash * { box-sizing: border-box; }
 .mm-upsell .mm-gcash__open {
     display: flex; align-items: center; justify-content: center; gap: 8px;

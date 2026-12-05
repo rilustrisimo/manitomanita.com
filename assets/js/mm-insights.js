@@ -131,7 +131,8 @@
                     return '<div class="mmi-funnel"><span>' + esc(s.step) + '</span><span class="mmi-bar__track"><i style="width:' + Math.max(2, pct) + '%"></i></span><b>' + num(s.count) + '</b><em>' + (i && prev ? Math.round(s.count / prev * 100) + '% of previous' : num(s.groups) + ' groups') + '</em></div>';
                 }).join('') + (d.site_funnel.since ? '' : '<p class="mmi-empty">Steps are logged from today on.</p>') + '</div>' + bars('What opened the PRO sheet (site log)', objBars(d.site_funnel.reasons)) + '</div>';
                 // How PRO was paid (GCash is confirmed by hand in WP Admin > GCash payments, since Dec 4, 2026).
-                h += '<div class="mmi-grid">' + bars('How PRO was paid', objBars(d.site_funnel.paid_by)) + bars('GCash payments (submitted / confirmed / rejected)', objBars(d.site_funnel.gcash)) + '</div>';
+                h += '<div class="mmi-grid">' + bars('Payment option tapped', objBars(d.site_funnel.methods)) + bars('How PRO was paid', objBars(d.site_funnel.paid_by)) + '</div>';
+                h += '<div class="mmi-grid">' + bars('GCash payments (submitted / confirmed / rejected)', objBars(d.site_funnel.gcash)) + '</div>';
             }
             if (d.plus_funnel && d.plus_funnel.steps) {
                 var pf = d.plus_funnel.steps, ptop = pf[0].count || 0;
