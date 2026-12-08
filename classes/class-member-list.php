@@ -72,6 +72,15 @@ class MemberList {
         return $out;
     }
 
+    /** At least one wish has a shop link (meta is already cached by ids(), so this reads no extra rows). */
+    public static function hasLink( $uid ) {
+        foreach ( (array) get_post_meta( $uid ) as $k => $v ) {
+            if ( strpos( $k, 'my_wishlists_' ) === 0 && substr( $k, -9 ) === '_link_url' && trim( (string) ( $v[0] ?? '' ) ) !== '' ) return true;
+        }
+
+        return false;
+    }
+
     public static function meta( $wishes, $comments ) {
         $m = $wishes ? $wishes . ' ' . ( $wishes == 1 ? 'wish' : 'wishes' ) : 'No wishlist yet';
         if ( $comments ) $m .= ' · ' . $comments . ' ' . ( $comments == 1 ? 'comment' : 'comments' );
@@ -95,7 +104,8 @@ class MemberList {
             $screen = (string) get_field( 'screen_name', $uid );
             $wishes = (int) get_post_meta( $uid, 'my_wishlists', true ); // ACF repeater: the row count
             if ( $wishes ) $withWish++;
-            $html .= self::row( $uid, $screen, self::meta( $wishes, $counts[ $uid ] ?? 0 ), $matched, $i >= self::FIRST );
+            $wish = ! $wishes ? 0 : ( self::hasLink( $uid ) ? 2 : 1 ); // for the wishlist nudge (mm-members.js)
+            $html .= self::row( $uid, $screen, self::meta( $wishes, $counts[ $uid ] ?? 0 ), $matched, $i >= self::FIRST, $wish );
 
             // Who joined: real names only, A-Z (see Users: never screen names or this order)
             $full = trim( (string) get_field( 'name', $uid ) );
@@ -115,13 +125,13 @@ class MemberList {
     }
 
     /** One light row: the details stay empty until the card is opened. */
-    protected static function row( $uid, $screen, $meta, $matched, $more ) {
+    protected static function row( $uid, $screen, $meta, $matched, $more, $wish = 2 ) {
         $matchattr  = ! $matched ? 'disabled class="mm-match-btn" title="Available once the organizer shuffles the group"' : 'class="user-action match-btn mm-match-btn" user-data="' . $uid . '" data-action="see-match"';
         $leaveattr  = $matched ? 'disabled class="mm-leave-btn mm-popup-only" title="Members can\'t leave after the group is shuffled"' : 'class="user-action leave-btn mm-leave-btn mm-popup-only" user-data="' . $uid . '" data-action="leave-group"';
 
         $plus = class_exists( 'MemberPlus' ); // Member+ look (screen-name card only, never Who Joined) and its chip
 
-        return '<div class="card mm-member' . ( $more ? ' is-more' : '' ) . ( $plus ? MemberPlus::cardClasses( $uid ) : '' ) . '" data-mm-member="' . $uid . '">'
+        return '<div class="card mm-member' . ( $more ? ' is-more' : '' ) . ( $plus ? MemberPlus::cardClasses( $uid ) : '' ) . '" data-mm-member="' . $uid . '" data-mm-wish="' . (int) $wish . '">'
             . '<div class="card-header" id="heading' . $uid . '"><h2 class="mb-0"><button class="btn btn-link mm-member-open" type="button" aria-haspopup="dialog">'
             . '<span class="mm-avatar" aria-hidden="true">' . esc_html( mb_strtoupper( mb_substr( trim( $screen ), 0, 1 ) ) ) . ( $plus ? MemberPlus::badgeHtml( $uid ) : '' ) . '</span>'
             . '<span class="mm-member__text"><span class="mm-member__name">' . esc_html( $screen ) . '</span><span class="mm-member__meta">' . esc_html( $meta ) . '</span></span>'

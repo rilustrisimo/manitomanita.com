@@ -138,7 +138,8 @@ class GiftGuides {
                 'type'    => 'guide',
                 'budget'  => 200,
                 'kw'      => $kw,
-                'title'   => ucwords( $low ) . ' Gift Ideas for Monito Monita (Under ₱200, 2026) | Manito Manita',
+                // 2026-12-08: something-hard 0.5%, something-long 1.5% CTR at position 5-7: the number of ideas up front, no brand suffix.
+                'title'   => ucwords( $low ) . ' Gift Ideas: ' . ( count( array_filter( explode( "\n", $under100 . "\n" . $under200 ) ) ) ) . ' Monito Monita Picks Under ₱200 (2026)',
                 'desc'    => ucfirst( $low ) . ' gift ideas for your weekly Monito Monita or Manito Manita theme, under ₱100 and ₱200, with one-tap links to shop each idea on Shopee and Lazada.',
                 'eyebrow' => 'Monito Monita theme &middot; ' . $low,
                 'h1'      => ucfirst( $low ) . ' gift ideas <span>for Monito Monita</span>',

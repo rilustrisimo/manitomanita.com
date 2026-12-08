@@ -22,6 +22,10 @@ class MemberPlus {
     const META      = '_mm_plus';           // unlock time (0/absent = no Member+)
     const SOURCE    = '_mm_plus_by';        // 'paid' or 'admin:<login>' (given for free in WP Admin)
     const ORDERS    = '_mm_paid_orders';    // PayPal orders applied to this member
+    // 2026-12-08: no longer offered on the site (Dec 2-8: 92 panel opens, 3 taps, 0 sales; its "your card" bar
+    // took the best spot on the group page). Members who have it keep every perk; WP Admin can still give it.
+    // true (or the mm_member_plus_offer filter) brings the offers back.
+    const OFFER     = false;
     const THEME     = '_mm_card_theme';
     const BADGE     = '_mm_card_badge';
     const FRAME     = '_mm_card_frame';
@@ -132,9 +136,15 @@ class MemberPlus {
         return (int) get_field( 'groups', (int) $uid, false );
     }
 
+    /** Member+ is offered to members who don't have it (chip, bar, popup, thank-you prompt, checkout). */
+    public static function offered() {
+        return (bool) apply_filters( 'mm_member_plus_offer', self::OFFER );
+    }
+
     /** '' when this member may buy Member+ for their card in this group, else the reason. */
     public static function cantBuy( $uid, $gid ) {
         $uid = (int) $uid;
+        if ( ! self::offered() ) return 'Member+ is not available right now.';
         if ( get_post_type( $uid ) !== 'users' || get_post_status( $uid ) !== 'publish' || self::groupOf( $uid ) !== (int) $gid ) return 'This card is not in this group.';
         if ( ! self::verified( $uid ) ) return 'Please open your card with your password again.';
         if ( self::has( $uid ) ) return 'Your card already has Member+.';
@@ -250,6 +260,7 @@ class MemberPlus {
 
     public static function ajaxPanel() {
         $uid = self::guard( false );
+        if ( ! self::offered() && ! self::has( $uid ) ) wp_send_json_error( array( 'message' => 'Member+ is not available right now.' ) );
         wp_send_json_success( array( 'html' => self::panel( $uid ), 'plus' => self::has( $uid ), 'look' => self::look( $uid ) ) );
     }
 
@@ -464,6 +475,7 @@ class MemberPlus {
             'ajax'    => admin_url( 'admin-ajax.php' ),
             'nonce'   => wp_create_nonce( 'mm_mplus' ),
             'price'   => self::PRICE,
+            'offer'   => self::offered(), // false: only members who have Member+ see it (their settings)
             'pp'      => $pp ? array( 'client' => PAYPAL_CLIENT_ID, 'nonce' => wp_create_nonce( 'mm_paypal' ) ) : null,
         ) );
     }

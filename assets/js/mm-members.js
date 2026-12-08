@@ -60,6 +60,44 @@ jQuery(function ($) {
         $(document).trigger('mm:member-open', [$('#cards-container .mm-member[data-mm-member="' + uid + '"]'), $inner]);
     });
 
+    // Wishlist nudge above the list, for a member this device knows (2026-12-08, in the old Member+ bar's spot):
+    // no wishlist yet, or wishes without a shop link. Gifts bought from a match's wishlist link earn the most
+    // (Nov: about PHP 5.82 per click vs 1.40 for other wishlist clicks). Hidden 7 days when closed.
+    function wishNudge() {
+        $('.mm-wnudge').remove();
+        var known = (window.mmVerified || []).map(String), $own = $();
+        $.each(known, function (i, id) {
+            var $c = $('#cards-container .mm-member[data-mm-member="' + id + '"]');
+            if ($c.length && $c.attr('data-mm-wish') !== '2') { $own = $c; return false; }
+        });
+        if (!$own.length) return;
+        try { if (Date.now() - parseInt(localStorage.getItem('mm_wnudge') || '0', 10) < 7 * 864e5) return; } catch (e) {}
+        var empty = $own.attr('data-mm-wish') === '0', kind = empty ? 'empty' : 'link';
+        $('<div class="mm-wnudge" role="note"></div>').attr('data-uid', $own.attr('data-mm-member')).attr('data-kind', kind)
+            .append('<span class="mm-wnudge__icon" aria-hidden="true">' + (empty ? '\ud83c\udf81' : '\ud83d\udd17') + '</span>')
+            .append(empty
+                ? '<span class="mm-wnudge__text"><strong>Your Secret Santa can&rsquo;t see what you want yet</strong><span>Add a few wishes so they don&rsquo;t have to guess.</span></span>'
+                : '<span class="mm-wnudge__text"><strong>Help your Secret Santa get it right</strong><span>Add a Shopee or Lazada link to a wish so they find the exact item.</span></span>')
+            .append('<button type="button" class="mm-wnudge__go">' + (empty ? 'Add wishes' : 'Add a link') + '</button><button type="button" class="mm-wnudge__x" aria-label="Not now">&times;</button>')
+            .insertBefore('#cards-container');
+        if (window.Theme && Theme.track) Theme.track('wish_nudge', { action: 'view', kind: kind });
+    }
+    $(document).on('click', '.mm-wnudge__go', function () {
+        var $n = $(this).closest('.mm-wnudge');
+        if (window.Theme && Theme.track) Theme.track('wish_nudge', { action: 'click', kind: $n.attr('data-kind') });
+        $('#cards-container .mm-member[data-mm-member="' + $n.attr('data-uid') + '"] .wish-btn').first().trigger('click');
+    });
+    $(document).on('click', '.mm-wnudge__x', function () {
+        try { localStorage.setItem('mm_wnudge', String(Date.now())); } catch (e) {}
+        $(this).closest('.mm-wnudge').remove();
+    });
+    var cards = document.getElementById('cards-container');
+    if (cards && window.MutationObserver) {
+        var wt;
+        new MutationObserver(function () { clearTimeout(wt); wt = setTimeout(wishNudge, 150); }).observe(cards, { childList: true });
+    }
+    wishNudge();
+
     // Big groups: the first 40 rows, then everyone on tap. A search always looks through all rows.
     $(document).on('click', '#cards-container [data-mm-more]', function () {
         $('#cards-container').addClass('is-all');

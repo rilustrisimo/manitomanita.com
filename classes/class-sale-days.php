@@ -20,7 +20,9 @@ defined( 'ABSPATH' ) || die();
 
 class SaleDays {
     const HOOK  = 'mm_sale_batch';
-    const BATCH = 150;
+    const BATCH = 400; // per 2-minute run, and at most RUN_SECS of sending (Dec 2026: was 150 = 22.5k in 5 h)
+    const RUN_SECS = 75;
+    const MAX_SENDS = 35000; // per sale: SES allows 50k a day, and the usual emails still need room
     const OFF   = '_mm_sale_off'; // group meta: organizer turned sale emails off
 
     public static function init() {
@@ -103,18 +105,40 @@ class SaleDays {
         if ( $hour >= 18 && $hour < 23 ) self::batch( $eve ); // members: add to cart tonight
     }
 
-    /** Groups made this season whose exchange is today or later (exchange date m/d/Y). */
+    /**
+     * Groups made this season whose exchange is on or after the sale day (exchange date m/d/Y), nearest first.
+     * One query (2026-12-08: it read each group's date with its own query, every 2 minutes, all evening), kept
+     * 10 minutes; groups already done or turned off are skipped by the meta checks below.
+     */
     protected static function groups( $key, $proOnly = false ) {
-        $since = class_exists( 'Season' ) ? Season::seasonStart() : wp_date( 'Y' ) . '0901';
-        $ids = get_posts( array( 'post_type' => 'groups', 'post_status' => 'publish', 'posts_per_page' => -1, 'fields' => 'ids',
-            'date_query' => array( array( 'after' => substr( $since, 0, 4 ) . '-' . substr( $since, 4, 2 ) . '-' . substr( $since, 6, 2 ), 'inclusive' => true ) ),
-            'meta_query' => array( array( 'key' => self::OFF, 'compare' => 'NOT EXISTS' ), array( 'key' => '_mm_sale_done_' . self::tag( $key ), 'compare' => 'NOT EXISTS' ) ) ) );
-        $saleDay = wp_date( 'Ymd', time() + DAY_IN_SECONDS ); // only exchanges on or after the sale day
+        global $wpdb;
+        $tag = self::tag( $key );
+        $list = get_transient( 'mm_sale_groups_' . $tag );
+        if ( ! is_array( $list ) ) {
+            $since = class_exists( 'Season' ) ? Season::seasonStart() : wp_date( 'Y' ) . '0901';
+            $rows = $wpdb->get_results( $wpdb->prepare(
+                "SELECT p.ID id, m.meta_value d FROM {$wpdb->posts} p JOIN {$wpdb->postmeta} m ON m.post_id = p.ID AND m.meta_key = 'gift_exchange_date'
+                 WHERE p.post_type = 'groups' AND p.post_status = 'publish' AND p.post_date >= %s",
+                substr( $since, 0, 4 ) . '-' . substr( $since, 4, 2 ) . '-' . substr( $since, 6, 2 ) . ' 00:00:00'
+            ) );
+            $saleDay = wp_date( 'Ymd', time() + DAY_IN_SECONDS ); // only exchanges on or after the sale day
+            $list = array();
+            foreach ( (array) $rows as $r ) {
+                $d = DateTime::createFromFormat( '!m/d/Y', (string) $r->d, wp_timezone() );
+                if ( $d && $d->format( 'Ymd' ) >= $saleDay ) $list[ (int) $r->id ] = $d->format( 'Ymd' );
+            }
+            asort( $list ); // nearest exchange first: they buy soonest
+            set_transient( 'mm_sale_groups_' . $tag, $list, 10 * MINUTE_IN_SECONDS );
+        }
+
+        // Done for this sale, or turned off by the organizer: one lookup, not one per group.
+        $skip = array_flip( array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare(
+            "SELECT DISTINCT post_id FROM {$wpdb->postmeta} WHERE meta_key IN (%s, %s) AND meta_value <> ''", '_mm_sale_done_' . $tag, self::OFF
+        ) ) ) );
+        $pro = $proOnly ? array_flip( array_map( 'intval', (array) $wpdb->get_col( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = 'pro' AND meta_value = '1'" ) ) ) : array();
         $out = array();
-        foreach ( $ids as $gid ) {
-            $d = DateTime::createFromFormat( '!m/d/Y', (string) get_field( 'gift_exchange_date', $gid ), wp_timezone() );
-            if ( ! $d || $d->format( 'Ymd' ) < $saleDay ) continue;
-            if ( $proOnly && ! get_field( 'pro', $gid ) ) continue;
+        foreach ( array_keys( $list ) as $gid ) {
+            if ( isset( $skip[ $gid ] ) || ( $proOnly && ! isset( $pro[ $gid ] ) ) ) continue;
             $out[] = (int) $gid;
         }
 
@@ -162,12 +186,16 @@ class SaleDays {
         $inboxes = get_transient( 'mm_sale_inbox_' . $tag );
         $inboxes = is_array( $inboxes ) ? $inboxes : array();
         $sent = 0;
+        $start = microtime( true );
+        $total = (int) get_option( 'mm_sale_sent_' . $tag, 0 );
+        if ( $total >= self::MAX_SENDS ) return;
 
         foreach ( self::groups( $key ) as $gid ) {
+            if ( microtime( true ) - $start > self::RUN_SECS ) break;
             $members = Groups::memberIds( $gid );
             update_meta_cache( 'post', $members ); // one query for the whole group
             foreach ( $members as $uid ) {
-                if ( $sent >= self::BATCH ) break 2;
+                if ( $sent >= self::BATCH || $total + $sent >= self::MAX_SENDS || microtime( true ) - $start > self::RUN_SECS ) break 2;
                 if ( get_post_meta( $uid, '_mm_sale_' . $tag, true ) || ! add_post_meta( $uid, '_mm_sale_' . $tag, time(), true ) ) continue; // handled in an earlier run
                 if ( ! EmailCheck::isConfirmed( $uid ) || Emails::optedOut( $uid ) ) continue;
                 if ( in_array( get_post_meta( $uid, '_mm_gift_status', true ), array( 'bought', 'given' ), true ) ) continue;
@@ -181,6 +209,7 @@ class SaleDays {
         }
 
         set_transient( 'mm_sale_inbox_' . $tag, $inboxes, 3 * DAY_IN_SECONDS );
+        if ( $sent ) update_option( 'mm_sale_sent_' . $tag, $total + $sent, false );
         if ( $sent && class_exists( 'Insights' ) ) Insights::log( 'sale_email', 0, 0, $sent, $key );
     }
 

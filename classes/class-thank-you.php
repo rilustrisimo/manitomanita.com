@@ -93,6 +93,7 @@ class ThankYou {
         // On or after the exchange date: thank your own Secret Santa.
         if ( self::open( $gid ) && ! self::sent( $uid ) && self::giver( $uid ) ) {
             $plus = class_exists( 'MemberPlus' ) && MemberPlus::has( $uid );
+            if ( ! $plus && ( ! class_exists( 'MemberPlus' ) || ! MemberPlus::offered() ) ) return; // not sold now: no prompt
             echo '<div class="mm-ty-prompt"><span aria-hidden="true">💌</span><div><strong>Send a thank-you card to your Secret Santa</strong><span>' . ( $plus ? 'Pick a design and write a short note. They&rsquo;ll get it by email.' : 'A Member+ perk (&#8369;' . ( class_exists( 'MemberPlus' ) ? MemberPlus::PRICE : 99 ) . ', just your card).' ) . '</span></div>'
                 . '<button type="button" class="mp-btn" data-mp-open="thanks" data-uid="' . (int) $uid . '">' . ( $plus ? 'Write it' : 'Get Member+' ) . '</button></div>';
         }

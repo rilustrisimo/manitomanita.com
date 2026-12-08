@@ -60,7 +60,8 @@ $mm_each = $mm_n >= 4 ? (int) ceil( 199 / $mm_n ) : 0;
         <h3 class="mm-upsell__h3">What you get</h3>
         <div class="mm-upsell__tiles">
             <div class="mm-upsell__tile" data-reason="exclude"><i class="fa-solid fa-user-slash"></i><b>Exclusions</b><span>Couples won&rsquo;t get each other</span></div>
-            <div class="mm-upsell__tile" data-reason="themes"><i class="fa-solid fa-gift"></i><b>Weekly Drops</b><span>Themed mini-gifts + reveal</span></div>
+            <?php // Dec 2026: unshuffle (late joiners) is the December worry; Weekly Drops was used by 1 group, still in the full list ?>
+            <div class="mm-upsell__tile" data-reason="unshuffle"><i class="fa-solid fa-rotate-left"></i><b>Unshuffle</b><span>Let late joiners in, then reshuffle</span></div>
             <div class="mm-upsell__tile" data-reason="qa"><i class="fa-solid fa-user-secret"></i><b>Anonymous Q&amp;A</b><span>Ask your match secretly</span></div>
             <div class="mm-upsell__tile" data-reason="gift"><i class="fa-solid fa-ban"></i><b>No ads</b><span>For everyone in the group</span></div>
         </div>

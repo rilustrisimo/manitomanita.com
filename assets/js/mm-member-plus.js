@@ -31,9 +31,9 @@ jQuery(function ($) {
         var $cards = $('#cards-container .mm-member');
         if (!$cards.length) return;
 
-        // "Your card" bar: this device knows the member, and their card hasn't upgraded yet.
+        // "Your card" bar: this device knows the member, and their card hasn't upgraded yet (only while offered).
         $('.mp-bar').remove();
-        var uid = mine().filter(function (id) { var $c = card(id); return $c.length && !$c.hasClass('is-plus'); })[0];
+        var uid = !cfg.offer ? '' : mine().filter(function (id) { var $c = card(id); return $c.length && !$c.hasClass('is-plus'); })[0];
         if (uid) {
             var dismissed = 0;
             try { dismissed = parseInt(localStorage.getItem('mm_mp_bar') || '0', 10); } catch (e) {}
@@ -85,11 +85,11 @@ jQuery(function ($) {
             $('<button type="button" class="mm-pop-action is-plus is-owned" data-kind="plus">\u2728 Member+ settings</button>')
                 .appendTo($inner.find('.mm-pop-actions'))
                 .on('click', function () { $.fancybox.close(); setTimeout(function () { card(uid).find('.mm-plus-chip').trigger('click'); }, 350); });
-            if (mine().indexOf(uid) === -1) {
+            if (cfg.offer && mine().indexOf(uid) === -1) {
                 $('<button type="button" class="mp-getyours">\u2728 Like this card? Get Member+ for yours</button>').insertAfter($head);
                 viewOnce('others_card');
             }
-        } else {
+        } else if (cfg.offer) {
             $('<button type="button" class="mm-pop-action is-plus" data-kind="plus">\u2728 Get Member+ <span class="mp-price">&#8369;' + (cfg.price || 99) + '</span></button>')
                 .appendTo($inner.find('.mm-pop-actions'))
                 .on('click', function () { $.fancybox.close(); setTimeout(function () { openFor(uid, 'member_popup'); }, 350); });

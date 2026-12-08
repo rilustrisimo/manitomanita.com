@@ -31,7 +31,9 @@ class SEO {
     const OLD_GIFT_IDEAS = 77; // redirected to /exchange-gift-ideas-500-pesos/ (Landing::redirects)
     const FACEBOOK       = 'https://www.facebook.com/manitomanitaph';
 
-    const HOME_TITLE = 'Manito Manita: Free Monito Monita & Online Bunutan Generator'; // 2026-11-09: "monito monita" had 675 impressions at 1.6% CTR
+    // 2026-11-09: "monito monita" had 675 impressions at 1.6% CTR. 2026-12-08: still 4.6% at position 1.9 (1,969 impressions,
+    // Dec 2-5) while "manito manita" gets 26%: the searched spelling now leads; the brand query finds us either way.
+    const HOME_TITLE = 'Monito Monita Online 2026: Free Bunutan Generator | Manito Manita';
     /** Search title / description overrides for other pages, by slug (beat what Yoast has stored). */
     const PAGES = array(
         // 2026-11-14: "Monito Monita Online: Free Name Draw in 2 Minutes (2026)" (was 2.5% CTR at position 3); replaced 2026-12-03 below.
@@ -54,14 +56,16 @@ class SEO {
             'Monito Monita Generator 2026: Free Online Draw with Wishlists',
             'Draw Monito Monita names online for free. Share one link, everyone joins by phone, adds a wishlist and gets their match by email. Gift ideas within your budget. No app needed.',
         ),
-        // 2026-11-25: budget guides also carry the "Monito Monita" spelling (monitomonita.com targets it); descriptions unchanged.
+        // 2026-11-25: budget guides also carry the "Monito Monita" spelling (monitomonita.com targets it).
+        // 2026-12-08: Dec 2-5 CTR 1.6% (300, 1,971 impressions) and 1.8% (500, 4,387) at position 6-7: shorter titles
+        // that start with the searched words, and descriptions that promise useful picks people actually want.
         'exchange-gift-ideas-300-pesos' => array(
-            '24 Exchange Gift Ideas Under ₱300 (2026): Monito Monita & Kris Kringle',
-            'Budget-friendly exchange gift ideas under ₱300 for your Kris Kringle, Monito Monita or school Christmas party, with quick links to shop on Lazada and Shopee.',
+            'Exchange Gift Ideas Under ₱300 (2026): 24 Useful Picks',
+            'Cheap but useful exchange gifts under ₱300 for Monito Monita, Kris Kringle or a class Christmas party. Every idea has a Shopee and Lazada link, so you can buy it in a minute.',
         ),
         'exchange-gift-ideas-500-pesos' => array(
-            '30 Exchange Gift Ideas Under ₱500 (2026): Monito Monita & Kris Kringle',
-            'Exchange gift ideas worth ₱500 or less for your Kris Kringle, Monito Monita or office Christmas party, with quick links to shop each idea on Lazada and Shopee.',
+            'Exchange Gift Ideas Under ₱500 (2026): 30 Useful Picks',
+            'Gifts under ₱500 people actually use, for office Kris Kringle or Monito Monita: tech, self-care, home and food. Every idea has a Shopee and Lazada link to buy it fast.',
         ),
         'exchange-gift-ideas-1000-pesos' => array(
             '24 Exchange Gift Ideas Under ₱1,000 (2026): Monito Monita & Kris Kringle',
@@ -77,7 +81,7 @@ class SEO {
             'Make a free baby registry for your baby shower or gender reveal. Add diapers, bottles and essentials with Shopee and Lazada links, set quantities, and share one link. No duplicates.',
         ),
     );
-    const HOME_DESC  = 'Free Monito Monita, Kris Kringle or online bunutan for your Christmas party. Draw names in 2 minutes, with wishlists and gift ideas. No sign-up.';
+    const HOME_DESC  = 'Free online Monito Monita draw for your Christmas party: share one link, everyone joins by phone, adds a wishlist and gets their match by email. Ready in 2 minutes, no app.';
 
     protected static $hooked = false;
 
@@ -118,7 +122,14 @@ class SEO {
         if ( ! is_page() ) return null;
         $slug = (string) get_post_field( 'post_name', get_queried_object_id() );
 
-        return isset( self::PAGES[ $slug ] ) ? self::PAGES[ $slug ][ $i ] : null;
+        if ( isset( self::PAGES[ $slug ] ) ) return self::PAGES[ $slug ][ $i ];
+        // "Something X" theme guides: the title lives in GiftGuides (Yoast only got it once, when the page was made).
+        if ( $i === 0 && strpos( $slug, 'something-' ) === 0 && class_exists( 'GiftGuides' ) ) {
+            $p = GiftGuides::pages();
+            if ( ! empty( $p[ $slug ]['title'] ) ) return html_entity_decode( $p[ $slug ]['title'], ENT_QUOTES, 'UTF-8' );
+        }
+
+        return null;
     }
 
     public static function title( $title ) {
