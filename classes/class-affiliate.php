@@ -230,6 +230,16 @@ class Affiliate {
             }
         }
 
+        // Product deeplinks are made once per URL (aff_sub "deeplink") and shared by every placement, so Lazada sales came
+        // back as "deeplink" with no group. Involve takes sub IDs on the tracking link itself (tested 2026-12-14:
+        // invl.me/cl...?aff_sub2=999 reached Lazada as sub_aff_id=106509-999, tracking intact).
+        if ( $target && preg_match( '~^https://(invl\.(me|io)|invol\.co)/cl~i', $target ) ) {
+            $subs = array();
+            if ( $placement !== '' ) $subs['aff_sub'] = $placement;
+            if ( $groupId ) $subs['aff_sub2'] = (string) $groupId;
+            if ( $subs ) $target = add_query_arg( $subs, $target );
+        }
+
         // Without a deeplink, Lazada / Shopee open the page itself (the plain link would lose it) while the API is on.
         if ( ! $target ) $target = ( $merchant['api_only'] && self::apiEnabled() ) ? $url : self::classicLink( $url, $merchant, $placement, $groupId ? $groupId : '' );
         $untracked = $target === $url; // the store page itself: no commission for this click
