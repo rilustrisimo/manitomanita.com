@@ -22,7 +22,11 @@ class SaleDays {
     const HOOK  = 'mm_sale_batch';
     const BATCH = 400; // per 2-minute run, and at most RUN_SECS of sending (Dec 2026: was 150 = 22.5k in 5 h)
     const RUN_SECS = 75;
-    const MAX_SENDS = 35000; // per sale: SES allows 50k a day, and the usual emails still need room
+    const MAX_SENDS = 35000;
+    // One-off catch-up (2026-12-14): the 12.12 sale-eve email didn't go out (audience bug). Lazada extended its 12.12
+    // sale until Dec 14, Shopee's Payday Sale starts Dec 15. Sends 8 am - 10 pm inside this window, same rules as
+    // the sale-eve email (exchange on/after tomorrow, gift not bought, one per inbox, unsubscribe respected).
+    const CATCHUP = array( 'key' => 'payday', 'label' => 'Payday Sale', 'from' => '2026-12-14 14:00', 'until' => '2026-12-15 13:00' ); // per sale: SES allows 50k a day, and the usual emails still need room
     const OFF   = '_mm_sale_off'; // group meta: organizer turned sale emails off
 
     public static function init() {
@@ -95,14 +99,75 @@ class SaleDays {
         return substr( hash_hmac( 'sha256', $what, wp_salt( 'auth' ) ), 0, 24 );
     }
 
+    /** The catch-up send window as timestamps. */
+    public static function catchup() {
+        $c = self::CATCHUP;
+        $c['from_t']  = ( new DateTime( $c['from'], wp_timezone() ) )->getTimestamp();
+        $c['until_t'] = ( new DateTime( $c['until'], wp_timezone() ) )->getTimestamp();
+
+        return $c;
+    }
+
+    /** Sales plus the catch-up, for building emails (jobs() and the eve schedule use sales() only). */
+    public static function allSales() {
+        $c = self::catchup();
+
+        return self::sales() + array( $c['key'] => array( 'label' => $c['label'], 'md' => '' ) );
+    }
+
+    /**
+     * The send happening now (or just finished) for WP Admin: sale-eve from 6 pm the day before through the sale
+     * day, or the catch-up window plus a day. null when nothing is due.
+     */
+    public static function status() {
+        $c = self::catchup();
+        $t = time();
+        $key = ''; $start = 0; $end = 0;
+        if ( $t >= $c['from_t'] - HOUR_IN_SECONDS && $t < $c['until_t'] + DAY_IN_SECONDS ) {
+            $key = $c['key']; $start = $c['from_t']; $end = $c['until_t'];
+        } else {
+            foreach ( array( time() + DAY_IN_SECONDS, time() ) as $when ) {
+                $k = self::saleOn( $when );
+                if ( $k === '' ) continue;
+                $eve = ( new DateTime( wp_date( 'Y-m-d', $when - DAY_IN_SECONDS ) . ' 18:00', wp_timezone() ) )->getTimestamp();
+                if ( $t >= $eve - 9 * HOUR_IN_SECONDS ) { $key = $k; $start = $eve; $end = $eve + 5 * HOUR_IN_SECONDS; break; }
+            }
+        }
+        if ( $key === '' ) return null;
+        $tag = self::tag( $key );
+        $left = count( self::groups( $key ) );
+        $total = is_array( $list = get_transient( 'mm_sale_groups_' . $tag ) ) ? count( $list ) : $left;
+        $sent = (int) get_option( 'mm_sale_sent_' . $tag, 0 );
+        $state = $t < $start ? 'scheduled' : ( $t < $end && $left ? 'sending' : ( $left ? 'stopped' : 'done' ) );
+        if ( $t >= $start + 30 * MINUTE_IN_SECONDS && ! $sent ) $state = 'problem';
+
+        return array( 'key' => $key, 'label' => self::allSales()[ $key ]['label'], 'start' => $start, 'end' => $end, 'state' => $state,
+            'sent' => $sent, 'groups' => $total, 'left' => $left, 'last' => (int) get_option( 'mm_sale_last_' . $tag, 0 ), 'off' => get_option( 'mm_sale_mail', '1' ) === '0' );
+    }
+
+    /** Alerts once when a send window is 30 minutes in and nothing has gone out (the 12.12 email failed silently). */
+    protected static function watch( $key, $since ) {
+        $tag = self::tag( $key );
+        if ( time() - $since < 30 * MINUTE_IN_SECONDS || (int) get_option( 'mm_sale_sent_' . $tag, 0 ) || get_option( 'mm_sale_alerted_' . $tag ) ) return;
+        update_option( 'mm_sale_alerted_' . $tag, time(), false );
+        if ( class_exists( 'ErrorAlerts' ) ) ErrorAlerts::alert( 'sale_email', 'The ' . self::allSales()[ $key ]['label'] . ' email has sent 0 emails, 30 minutes after it should have started. Check WP Admin > Manito Emails > Automatic emails.', array( 'groups in audience' => count( self::groups( $key ) ) ) );
+    }
+
     public static function run() {
         if ( get_option( 'mm_sale_mail', '1' ) === '0' ) return;
         $hour = (int) wp_date( 'G' );
 
+        $c = self::catchup();
+        if ( time() >= $c['from_t'] && time() < $c['until_t'] ) {
+            if ( $hour >= 8 && $hour < 22 ) self::batch( $c['key'] );
+            self::watch( $c['key'], $c['from_t'] );
+            return;
+        }
+
         $eve = self::saleOn( time() + DAY_IN_SECONDS ); // the sale is tomorrow
         if ( $eve === '' ) return;
         if ( $hour >= 9 ) self::headsUp( $eve );              // PRO organizers, with time to turn it off
-        if ( $hour >= 18 && $hour < 23 ) self::batch( $eve ); // members: add to cart tonight
+        if ( $hour >= 18 && $hour < 23 ) { self::batch( $eve ); self::watch( $eve, ( new DateTime( wp_date( 'Y-m-d' ) . ' 18:00', wp_timezone() ) )->getTimestamp() ); } // members: add to cart tonight
     }
 
     /**
@@ -212,6 +277,7 @@ class SaleDays {
         }
 
         set_transient( 'mm_sale_inbox_' . $tag, $inboxes, 3 * DAY_IN_SECONDS );
+        update_option( 'mm_sale_last_' . $tag, time(), false ); // for the sending status in WP Admin
         if ( $sent ) update_option( 'mm_sale_sent_' . $tag, $total + $sent, false );
         if ( $sent && class_exists( 'Insights' ) ) Insights::log( 'sale_email', 0, 0, $sent, $key );
     }
@@ -224,6 +290,7 @@ class SaleDays {
 
     /** One member's sale-eve email: array( subject, Emails options ). Used to send and to preview. */
     public static function memberEmail( $key, $gid, $uid ) {
+        if ( $key === self::CATCHUP['key'] ) return self::catchupEmail( $gid, $uid );
         $s = self::sales()[ $key ];
         $name = (string) get_field( 'group_name', $gid );
         $budget = class_exists( 'Affiliate' ) ? Affiliate::budget( $gid ) : 0;
@@ -261,6 +328,66 @@ class SaleDays {
         ) );
     }
 
+    /** The catch-up email: Lazada 12.12 extended until tonight (Dec 14) and Shopee Payday from tomorrow (Dec 15). */
+    public static function catchupEmail( $gid, $uid ) {
+        $name = (string) get_field( 'group_name', $gid );
+        $budget = class_exists( 'Affiliate' ) ? Affiliate::budget( $gid ) : 0;
+        $under = $budget ? ' under &#8369;' . number_format( $budget ) : '';
+        $pair = get_field( 'matched', $gid ) ? (int) get_field( 'pair', $uid, false ) : 0;
+        $pairName = $pair ? trim( (string) get_field( 'screen_name', $pair ) ) : '';
+        $ideas = Affiliate::giftIdeasHtml( $gid, 'email-payday', true );
+        $lazada = wp_date( 'Ymd' ) <= '20261214'; // Lazada's extension ends tonight
+
+        $news = $lazada
+            ? 'Missed 12.12? You still have time: <strong>Lazada extended its 12.12 sale until tonight</strong> (December 14), and <strong>Shopee&rsquo;s Payday Sale starts tomorrow</strong>, December 15.'
+            : '<strong>Shopee&rsquo;s Payday Sale is on today</strong>, December 15. A good time to get your exchange gift before the rush.';
+
+        if ( $pairName !== '' ) {
+            $subject = $lazada ? 'Missed 12.12? Get ' . $pairName . '&rsquo;s gift: Lazada ends tonight, Shopee Payday tomorrow' : 'Shopee Payday Sale today: get ' . $pairName . '&rsquo;s gift' . $under;
+            $o = array(
+                'preheader' => $lazada ? 'Lazada&rsquo;s 12.12 sale is extended until tonight, and Shopee&rsquo;s Payday Sale starts tomorrow.' : 'Shopee&rsquo;s Payday Sale is on today. Here&rsquo;s what ' . $pairName . ' wants.',
+                'title'     => 'Still need ' . esc_html( $pairName ) . '&rsquo;s gift?',
+                'highlight' => array( 'Your gift is for', $pairName ),
+                'body'      => array( '<p>' . $news . ' Here&rsquo;s what ' . esc_html( $pairName ) . ' wants for the ' . esc_html( $name ) . ' exchange' . ( class_exists( 'EmailWishlist' ) && EmailWishlist::hasLinked( $pair ) ? '' : ', plus ideas' . $under ) . '.</p>' ),
+                'button'    => array( 'See their wishlist', Emails::groupLink( $gid ) ),
+                'raw'       => class_exists( 'EmailWishlist' ) ? EmailWishlist::html( $gid, $pair, $pairName, 'email-payday-item', 'email-payday-wish' ) . ( EmailWishlist::hasLinked( $pair ) ? '' : $ideas ) : $ideas,
+            );
+        } else {
+            $subject = $lazada ? 'Missed 12.12? Exchange gift ideas' . $under . ': Lazada ends tonight' : 'Shopee Payday Sale today: exchange gift ideas' . $under;
+            $o = array(
+                'preheader' => $lazada ? 'Lazada&rsquo;s 12.12 sale is extended until tonight, and Shopee&rsquo;s Payday Sale starts tomorrow.' : 'Shopee&rsquo;s Payday Sale is on today.',
+                'title'     => 'Exchange gift ideas' . $under,
+                'body'      => array( '<p>' . $news . ' Names in ' . esc_html( $name ) . ' haven&rsquo;t been drawn yet, so here are ideas' . $under . ' that work for almost anyone.</p>' ),
+                'button'    => array( 'Open the group', Emails::groupLink( $gid ) ),
+                'raw'       => $ideas,
+            );
+        }
+
+        return array( html_entity_decode( $subject, ENT_QUOTES, 'UTF-8' ), $o + array( 'kind' => 'sale',
+            'eyebrow'     => $lazada ? 'Last chance for 12.12' : 'Shopee Payday Sale',
+            'card'        => Emails::groupCard( $gid ),
+            'unsubscribe' => $uid,
+            'footer'      => 'You&rsquo;re getting this because you&rsquo;re in ' . esc_html( $name ) . ' on Manito Manita. We only send these around the biggest sales.',
+        ) );
+    }
+
+    /** The live sending panel for WP Admin (Manito Emails): what's sending, how far along, and problems. */
+    public static function statusHtml() {
+        $st = self::status();
+        if ( ! $st ) return '';
+        $chips = array( 'scheduled' => array( 'is-scheduled', 'Starts ' . wp_date( 'M j, g:i A', $st['start'] ) ), 'sending' => array( 'is-sending', 'Sending now' ), 'stopped' => array( 'is-paused', 'Paused until the next sending hours' ), 'done' => array( 'is-sending', 'Finished' ), 'problem' => array( 'is-cancelled', 'Problem: nothing sent yet' ) );
+        $c = $st['off'] ? array( 'is-cancelled', 'Turned off' ) : $chips[ $st['state'] ];
+        $doneGroups = max( 0, $st['groups'] - $st['left'] );
+        $pct = $st['groups'] ? (int) round( 100 * $doneGroups / $st['groups'] ) : 0;
+        $h = '<div class="mmi-panel"><h3>' . esc_html( $st['label'] ) . ' email <span class="mmec-chip ' . $c[0] . '">' . esc_html( $c[1] ) . '</span></h3>';
+        $h .= '<p><strong>' . number_format( $st['sent'] ) . '</strong> emails sent &middot; ' . number_format( $doneGroups ) . ' of ' . number_format( $st['groups'] ) . ' groups done &middot; last run ' . ( $st['last'] ? esc_html( human_time_diff( $st['last'] ) ) . ' ago' : 'not yet' ) . ' &middot; window ' . esc_html( wp_date( 'M j g:i A', $st['start'] ) . ' &ndash; ' . wp_date( 'M j g:i A', $st['end'] ) ) . '</p>';
+        $h .= '<div style="height:8px;background:#f0f0f1;border-radius:4px;overflow:hidden;max-width:520px;"><div style="height:8px;width:' . $pct . '%;background:#1f8580;"></div></div>';
+        if ( $st['state'] === 'problem' ) $h .= '<p style="color:#b32d2e;">Nothing has gone out 30 minutes into the window. ' . ( $st['groups'] ? 'The cron job may not be running.' : 'No groups match the audience: check the code.' ) . ' You also got an alert email.</p>';
+        $h .= '<p class="mmi-muted">Refreshes when you reload this page. Sends about 400 every 2 minutes during sending hours; members who marked their gift bought, unsubscribed or already got one are skipped.</p></div>';
+
+        return $h;
+    }
+
     /* ------------------------------------------------------------------ Admin preview */
 
     /** Real groups to preview with: one shuffled (a member with a match), one not shuffled yet, one PRO. */
@@ -295,19 +422,19 @@ class SaleDays {
     /** Manito Emails > Automatic emails > Preview: the three sale-eve emails rendered with real groups. */
     public static function previewScreen() {
         if ( ! current_user_can( 'manage_options' ) ) return;
-        $key = isset( self::sales()[ (string) ( $_GET['sale'] ?? '' ) ] ) ? (string) $_GET['sale'] : '1111';
-        $label = self::sales()[ $key ]['label'];
+        $key = isset( self::allSales()[ (string) ( $_GET['sale'] ?? '' ) ] ) ? (string) $_GET['sale'] : '1111';
+        $label = self::allSales()[ $key ]['label'];
         $x = self::samples();
         echo '<p><a href="' . esc_url( admin_url( 'admin.php?page=mm-emails&tab=automatic' ) ) . '">&larr; Automatic emails</a></p>';
         echo '<h2>' . esc_html( $label ) . ' sale-eve emails &middot; preview</h2>';
         echo '<p>';
-        foreach ( self::sales() as $k => $s ) echo '<a class="button' . ( $k === $key ? ' button-primary' : '' ) . '" href="' . esc_url( admin_url( 'admin.php?page=mm-emails&tab=sale&sale=' . $k ) ) . '">' . esc_html( $s['label'] ) . '</a> ';
+        foreach ( self::allSales() as $k => $s ) echo '<a class="button' . ( $k === $key ? ' button-primary' : '' ) . '" href="' . esc_url( admin_url( 'admin.php?page=mm-emails&tab=sale&sale=' . $k ) ) . '">' . esc_html( $s['label'] ) . '</a> ';
         echo '</p><p class="mmi-muted">Shown with real upcoming groups, exactly as the emails are built. Members get one at 6 pm the day before the sale; PRO organizers get the heads-up at 9 am that day. Nothing is sent from this page.</p>';
 
         $cards = array();
         if ( $x['shuffled'] ) $cards[] = array( 'Members of shuffled groups', 'With their match&rsquo;s name and wishlist shop buttons, plus ideas within budget.', self::memberEmail( $key, $x['shuffled'][0], $x['shuffled'][1] ) );
         if ( $x['open'] ) $cards[] = array( 'Members of groups not shuffled yet', 'Gift ideas within the group budget.', self::memberEmail( $key, $x['open'][0], $x['open'][1] ) );
-        if ( $x['pro'] ) $cards[] = array( 'PRO organizers (9 am heads-up)', 'With a one-tap link to turn it off for their group.', self::headsUpEmail( $key, $x['pro'] ) );
+        if ( $x['pro'] && isset( self::sales()[ $key ] ) ) $cards[] = array( 'PRO organizers (9 am heads-up)', 'With a one-tap link to turn it off for their group.', self::headsUpEmail( $key, $x['pro'] ) );
         if ( ! $cards ) { echo '<p>No upcoming groups to preview with yet.</p>'; return; }
 
         foreach ( $cards as $c ) {

@@ -366,6 +366,7 @@ class EmailCenterAdmin {
     }
 
     protected static function overviewScreen() {
+        if ( class_exists( 'SaleDays' ) ) echo SaleDays::statusHtml(); // live sale-email status, on every main tab
         list( $s1 ) = self::rates( 1 );
         list( $s7, $b30, $c30 ) = array_merge( array( self::rates( 7 )[0] ), array_slice( self::rates( 30 ), 1, 2 ) );
         $up = self::campaigns( array( 'scheduled', 'sending', 'paused' ) );
@@ -386,6 +387,7 @@ class EmailCenterAdmin {
     }
 
     protected static function campaignsScreen() {
+        if ( class_exists( 'SaleDays' ) ) echo SaleDays::statusHtml(); // live sale-email status, on every main tab
         echo '<div class="mmec-new"><strong>New campaign:</strong> ';
         foreach ( self::templates() as $k => $t ) echo self::form( 'new', esc_html( $k === 'blank' ? 'Blank' : $t['name'] ), $k === 'blank' ? 'button button-primary' : 'button', array( 'template' => $k ) );
         echo '</div>';
@@ -556,6 +558,7 @@ class EmailCenterAdmin {
     }
 
     protected static function automaticScreen() {
+        if ( class_exists( 'SaleDays' ) ) echo SaleDays::statusHtml(); // live sending status (the 12.12 email failed silently)
         echo '<div class="mmi-panel"><h3>Automatic emails</h3><p class="mmi-muted">These send on their own (WP-Cron). Campaigns you create are on the Campaigns tab.</p><table class="mmi-table"><thead><tr><th>Email</th><th>Who gets it</th><th>Next run</th><th>Last run</th><th>Last batch</th></tr></thead><tbody>';
         foreach ( self::jobs() as $k => $j ) {
             echo '<tr><td><strong>' . esc_html( $j['label'] ) . '</strong>';
