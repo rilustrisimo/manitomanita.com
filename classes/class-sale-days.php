@@ -124,7 +124,10 @@ class SaleDays {
             $saleDay = wp_date( 'Ymd', time() + DAY_IN_SECONDS ); // only exchanges on or after the sale day
             $list = array();
             foreach ( (array) $rows as $r ) {
-                $d = DateTime::createFromFormat( '!m/d/Y', (string) $r->d, wp_timezone() );
+                // Raw ACF meta is Ymd (20261212); get_field() returns m/d/Y. 2026-12-14: parsing the raw value as m/d/Y
+                // dropped every group, so the 12.12 email (and PRO heads-up) never sent. Accept both.
+                $raw = trim( (string) $r->d );
+                $d = DateTime::createFromFormat( '!Ymd', $raw, wp_timezone() ) ?: DateTime::createFromFormat( '!m/d/Y', $raw, wp_timezone() );
                 if ( $d && $d->format( 'Ymd' ) >= $saleDay ) $list[ (int) $r->id ] = $d->format( 'Ymd' );
             }
             asort( $list ); // nearest exchange first: they buy soonest
