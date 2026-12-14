@@ -737,14 +737,20 @@ class Users extends Theme {
 
         if($mes === '' || get_post_type($uid) != 'users') return 'Please write a comment first.';
 
-        $commentdata = array(
+        // The comment form posts the whole page, so a reload (or back/forward) sent it again: members saw their
+        // comment "keep duplicating" (help chat, Dec 2026). The same text on the same card within a day is skipped,
+        // and the page drops the POST from history so a reload is a plain visit.
+        $clear = '<script>if(window.history&&history.replaceState)history.replaceState(null,"",location.href);</script>';
+        foreach ((array) get_comments(array('post_id' => $uid, 'number' => 20, 'date_query' => array(array('after' => '1 day ago')))) as $c) {
+            if (trim((string) $c->comment_content) === trim($mes)) return 'Comment Successfully Added.'.$clear;
+        }
+
+        $insert = wp_insert_comment(array(
             'comment_content' => $mes,
             'comment_post_ID' => $uid
-        );
+        ));
 
-        $insert = wp_insert_comment($commentdata);
-
-        return ($insert)? 'Comment Successfully Added.': 'Adding comment failed.';
+        return ($insert)? 'Comment Successfully Added.'.$clear: 'Adding comment failed.';
     }
 
     public function gCaptchaChecker(){
