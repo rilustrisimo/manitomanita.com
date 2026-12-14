@@ -1663,7 +1663,11 @@ class Groups extends Theme {
     public function setEmailForMembers($gid){
         $name = (string) get_field('group_name', $gid);
         $link = Emails::groupLink($gid);
-        $ideas = Affiliate::giftIdeasHtml($gid, 'email-match', true);
+        // 2026-12-14: the store-search gift-idea buttons here (placement email-match) took ~2,000 clicks in 30 days and
+        // earned under $1; links to the match's own wishes earn ~$0.09 a click. A match with no linked wishes now gets
+        // a nudge to ask them (so wishes appear on the match screen, the best-earning page) and our budget guide.
+        $budget = Affiliate::budget($gid);
+        $guide = $budget && $budget <= 300 ? 'exchange-gift-ideas-300-pesos' : ($budget && $budget <= 500 ? 'exchange-gift-ideas-500-pesos' : 'exchange-gift-ideas-1000-pesos');
         $wlLine = 'Birthday coming up? <a href="'.esc_url(home_url('/my-wishlist/')).'" style="color:#1f8580;">Make a wishlist</a> you can share all year, free.';
         $proLine = get_field('pro', $gid) ? '' : 'Want extra fun this season? Add <a href="'.esc_url($link.'&pop=pro-drops').'" style="color:#1f8580;">Weekly Drops</a> to your group: a themed mini-gift each week, plus a reveal at the end (PRO).';
 
@@ -1685,11 +1689,23 @@ class Groups extends Theme {
                 ),
                 'card'      => Emails::groupCard($gid),
                 'button'    => array('See their wishlist', $link),
-                'raw'       => $shop.($linked ? '' : $ideas).(class_exists('Ads') ? Ads::emailBlock('email-match', $gid) : ''),
+                'raw'       => $shop.($linked ? '' : self::askBlock($pairName, $pair, $link, $guide, $budget)).(class_exists('Ads') ? Ads::emailBlock('email-match', $gid) : ''),
                 'note'      => trim($proLine.($proLine ? '<br><br>' : '').$wlLine),
                 'footer'    => 'You&rsquo;re getting this because you&rsquo;re a member of '.esc_html($name).' on Manito Manita.',
             ));
         }
+    }
+
+    /** Match email, match without shop links: ask them anonymously (wishes then show on See Match) + our budget guide. */
+    protected static function askBlock($pairName, $pair, $link, $guide, $budget){
+        $who = $pairName !== '' ? esc_html($pairName) : 'Your match';
+        $none = !$pair || !class_exists('EmailWishlist') || !EmailWishlist::wishes($pair);
+        $lead = $none ? $who.' hasn&rsquo;t added a wishlist yet.' : $who.'&rsquo;s wishes don&rsquo;t have shop links yet.';
+
+        return '<div style="margin:18px 0 0;padding:14px 16px;border:1px solid #d7ece9;border-radius:12px;background:#f4fbfa;font-size:14px;line-height:1.5;color:#1b1b1b;">'
+            .'<strong>'.$lead.'</strong> Leave them an anonymous comment asking what they&rsquo;d like: open the group, tap their name, then <strong>Comment</strong>. Anything they add shows up on your match screen with a link to buy it.'
+            .'<div style="margin-top:10px;"><a href="'.esc_url($link).'" style="color:#1f8580;font-weight:700;">Ask them in the group</a>'
+            .' &nbsp;&middot;&nbsp; <a href="'.esc_url(home_url('/'.$guide.'/')).'" style="color:#1f8580;font-weight:700;">Gift ideas under &#8369;'.number_format((int) preg_replace('/\D/', '', $guide)).'</a></div></div>';
     }
 
     /**
