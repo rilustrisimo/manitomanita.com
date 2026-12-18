@@ -46,7 +46,7 @@ if ( qed_get_option( 'is_testimonial_enabled', 'option' ) && qed_is_display_test
 						<li><a href="<?php echo esc_url( home_url( '/#faq' ) ); ?>">FAQ</a></li>
 					</ul>
 				</div>
-				<?php if ( get_option( 'mm_ads_pages' ) ) : // shows once the ad pages exist ?>
+				<?php if ( class_exists( 'Ads' ) && Ads::open() ) : // shows once the ad pages exist ?>
 				<div>
 					<h3>For businesses</h3>
 					<ul>

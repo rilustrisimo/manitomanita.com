@@ -266,7 +266,7 @@ class SEO {
         echo "- [FAQ]({$home}#faq)\n";
         echo "- [My Wishlist (personal, any occasion)]({$home}my-wishlist/)\n";
         echo "- [Free online gift registry for any store and occasion: wedding, binyag, debut, baby shower, birthday]({$home}gift-registry-philippines/)\n";
-        echo "- [Advertise with us (for businesses)]({$home}advertise/)\n";
+        if ( class_exists( 'Ads' ) && Ads::open() ) echo "- [Advertise with us (for businesses)]({$home}advertise/)\n";
         echo "- Help: the \"Ask Manito\" chat on every page answers questions about the site\n\n";
         echo "## Social\n\n";
         foreach ( Theme::socials() as $s ) echo '- [' . $s[0] . '](' . $s[1] . ")\n";

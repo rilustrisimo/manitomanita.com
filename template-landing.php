@@ -278,7 +278,7 @@ endif;
 		</div>
 	</section>
 
-	<?php if ( get_option( 'mm_ads_pages' ) ) : ?>
+	<?php if ( class_exists( 'Ads' ) && Ads::open() ) : ?>
 	<section class="mmh-bizband mmh-bizband--plain" aria-label="Advertise with us">
 		<div class="mmh-wrap mmh-wrap--narrow">
 			<div class="mmh-bizband__card">

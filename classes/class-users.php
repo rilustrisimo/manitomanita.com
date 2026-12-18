@@ -500,7 +500,7 @@ class Users extends Theme {
             : Affiliate::giftIdeasHtml($gid, 'match-gift-ideas');
 
         /** Sellers among the members: a quiet invitation to advertise (never in PRO groups) */
-        if(!$pro && get_option('mm_ads_pages')){
+        if(!$pro && class_exists('Ads') && Ads::open()){
             echo '<p class="mm-match-biz">Sell gifts? <a href="'.esc_url(home_url('/advertise/')).'" target="_blank" rel="noopener" data-mm-track="advertise_cta" data-mm-slot="match-screen">Feature your shop here</a></p>';
         }
 

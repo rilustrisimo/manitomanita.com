@@ -352,6 +352,7 @@ class AdsReport {
     /* ------------------------------------------------------------------ Monday email */
 
     public static function weeklyEmails() {
+        if ( ! Ads::OPEN ) return;
         $ids = get_posts( array( 'post_type' => Ads::CPT, 'post_status' => 'any', 'posts_per_page' => 200, 'fields' => 'ids', 'meta_query' => array( array( 'key' => '_mm_ad_status', 'value' => array( 'live', 'ended' ), 'compare' => 'IN' ) ) ) );
         foreach ( $ids as $id ) {
             if ( Ads::meta( $id, 'status' ) === 'ended' && (int) Ads::meta( $id, 'end', 0 ) < time() - 7 * DAY_IN_SECONDS ) continue;

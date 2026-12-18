@@ -38,6 +38,7 @@ class AdsPortal {
         self::$hooked = true;
 
         add_action( 'wp_loaded', array( __CLASS__, 'pages' ) );
+        add_action( 'template_redirect', array( __CLASS__, 'closed' ), 1 );
         add_action( Ads::CRON, array( __CLASS__, 'hourly' ) );
         add_filter( 'wpseo_robots', array( __CLASS__, 'robots' ), 30 );
         add_filter( 'wpseo_exclude_from_sitemap_by_post_ids', array( __CLASS__, 'sitemapExclude' ) );
@@ -159,12 +160,21 @@ class AdsPortal {
         return ! empty( $ids[ $slug ] ) && is_page( $ids[ $slug ] );
     }
 
+    /** Selling is off (Ads::OPEN): the ad pages send visitors home. */
+    public static function closed() {
+        if ( Ads::OPEN || is_admin() ) return;
+        foreach ( array( 'advertise', 'advertiser', 'ad-guidelines' ) as $slug ) {
+            if ( self::isPage( $slug ) ) { wp_safe_redirect( home_url( '/' ), 302 ); exit; }
+        }
+    }
+
     public static function robots( $robots ) {
         return self::isPage( 'advertiser' ) ? 'noindex, nofollow' : $robots;
     }
 
     public static function sitemapExclude( $ids ) {
         $p = (array) get_option( self::PAGES_OPT, array() );
+        if ( ! Ads::OPEN ) return array_merge( (array) $ids, array_map( 'intval', array_values( array_filter( $p ) ) ) );
         return ! empty( $p['advertiser'] ) ? array_merge( (array) $ids, array( (int) $p['advertiser'] ) ) : $ids;
     }
 

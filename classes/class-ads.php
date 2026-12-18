@@ -35,6 +35,9 @@ class Ads {
     const PRICES_OPT     = 'mm_ad_prices';
     const CRON           = 'mm_ads_hourly';
     const ADSENSE_CLIENT = 'ca-pub-8648985139343614';
+    /** Self-serve sponsor ads on/off. Off (Dec 18 2026, PHP 0 all season): no sponsor cards, no "Advertise" links,
+     *  /advertise/ pages redirect home. Data, paused ads and code are kept; set true to bring it all back. AdSense is separate. */
+    const OPEN           = false;
 
     /** AdSense fallback per slot: ad unit id, fixed size (w, h) or 0 for responsive. */
     protected static $adsense = array(
@@ -272,6 +275,11 @@ class Ads {
      * The ad for a group-page slot: '' for PRO groups, a sponsor card when one is live, else the
      * AdSense placeholder (slots that have one).
      */
+    /** Ad pages exist and selling is on: every "Advertise with us" link checks this. */
+    public static function open() {
+        return self::OPEN && get_option( 'mm_ads_pages' );
+    }
+
     public static function slot( $slot, $gid = 0 ) {
         if ( self::isProGroup( $gid ) ) return '';
         $card = self::sponsorCard( $slot, $gid );
@@ -281,7 +289,7 @@ class Ads {
 
     /** Unsold slot: an "Advertise here" house card about 1 in 4 times (while ad pages exist), else AdSense. */
     public static function fallback( $slot ) {
-        if ( get_option( 'mm_ads_pages' ) && isset( self::placements()[ $slot ] ) && self::season( $slot ) !== 'closed' && mt_rand( 1, 4 ) === 1 ) return self::houseCard( $slot );
+        if ( self::open() && isset( self::placements()[ $slot ] ) && self::season( $slot ) !== 'closed' && mt_rand( 1, 4 ) === 1 ) return self::houseCard( $slot );
 
         return self::adsense( $slot );
     }
@@ -303,7 +311,7 @@ class Ads {
 
     /** Sponsor card for a web placement ('' when none, PRO, or a sponsor already shown on this page). */
     public static function sponsorCard( $placement, $gid = 0, $target = '' ) {
-        if ( self::isProGroup( $gid ) || ! empty( self::$shown['web'] ) ) return '';
+        if ( ! self::OPEN || self::isProGroup( $gid ) || ! empty( self::$shown['web'] ) ) return '';
         $ad = self::pick( $placement, $target );
         if ( ! $ad ) return '';
         self::$shown['web'] = true;
@@ -358,7 +366,7 @@ class Ads {
      * Goes below the main message and gift ideas.
      */
     public static function emailBlock( $placement, $gid ) {
-        if ( self::isProGroup( $gid ) ) return '';
+        if ( ! self::OPEN || self::isProGroup( $gid ) ) return '';
         $ad = self::pick( $placement );
         if ( ! $ad ) return '';
         $c = self::variant( $ad['c'], $ad['v'] );
@@ -407,7 +415,7 @@ class Ads {
     /** Placeholder for cached pages (gift guides): Theme.js fetches the card, so rotation and end dates stay right. */
     public static function lazySlot( $placement, $target = '' ) {
         // Only when this page has a booked ad, so other visits make no extra request. Ad changes purge the page cache.
-        if ( ! self::liveAds( $placement, $target ) ) return '';
+        if ( ! self::OPEN || ! self::liveAds( $placement, $target ) ) return '';
 
         return '<div class="mm-spon-slot" data-mm-spon-slot="' . esc_attr( $placement ) . '" data-target="' . esc_attr( $target ) . '"></div>';
     }
