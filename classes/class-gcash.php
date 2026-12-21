@@ -255,9 +255,10 @@ class GcashPay {
     }
 
     protected static function notifyOwner( $id, $gid, $group, $ref, $hasReceipt, $name, $email, $amount ) {
-        $to = (string) get_option( 'admin_email' );
-        if ( ! is_email( $to ) || ! class_exists( 'Emails' ) ) return;
-        Emails::send( $to, 'GCash to confirm: PHP ' . number_format( $amount ) . ' for ' . $group, array(
+        if ( ! class_exists( 'Emails' ) ) return;
+        // Site admin plus Rouie's work inbox, each gets its own copy.
+        $list = array_unique( array_filter( array( strtolower( (string) get_option( 'admin_email' ) ), 'rouie@eyorsogood.com' ), 'is_email' ) );
+        foreach ( $list as $to ) Emails::send( $to, 'GCash to confirm: PHP ' . number_format( $amount ) . ' for ' . $group, array(
             'essential' => true,
             'eyebrow'   => 'GCash payment #' . $id,
             'title'     => 'Confirm a GCash payment',
@@ -266,7 +267,7 @@ class GcashPay {
                 '<p>Check it in the GCash app (Inbox or Transactions), then tap Confirm or Reject.</p>',
             ),
             'button'    => array( 'Open GCash payments', admin_url( 'admin.php?page=' . self::PAGE . '#p' . $id ) ),
-            'footer'    => 'Sent to the site admin for each GCash PRO payment.',
+            'footer'    => 'Sent to the site admin and rouie@eyorsogood.com for each GCash PRO payment.',
         ) );
     }
 
